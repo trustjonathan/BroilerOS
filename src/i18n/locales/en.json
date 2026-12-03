@@ -1,0 +1,17 @@
+{
+  "brand": "BroilerOS",
+  "tagline": "Helping broiler farmers",
+  "home": "Home",
+  "dashboard": "Farm dashboard",
+  "language": "Language",
+  "english": "English",
+  "luganda": "Luganda",
+  "eyebrow": "A clearer view of your poultry business",
+  "headline": "Run your broiler farm with more confidence.",
+  "intro": "Keep your flock records, follow daily performance, and understand the numbers behind each production cycle.",
+  "getStarted": "Open farm dashboard",
+  "comingSoon": "Your farm workspace is taking shape.",
+  "dashboardIntro": "This is the starting point for flock records, daily checks, costs, and performance.",
+  "foundationNote": "We will build each farm tool in small, testable steps.",
+  "languageNote": "You can change the app language at any time."
+}
