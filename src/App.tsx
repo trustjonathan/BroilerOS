@@ -62,7 +62,7 @@ export default function App() {
     <div className="app-shell">
       <header className="site-header">
         <NavLink className="brand" to="/" aria-label={t('brand')}>
-          <span className="brand-mark">B</span>
+          <span className="brand-mark">BS</span>
           <span><strong>{t('brand')}</strong><small>{t('tagline')}</small></span>
         </NavLink>
         <nav className="header-actions" aria-label="Main navigation">

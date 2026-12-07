@@ -30,7 +30,7 @@ h1 { font: 800 clamp(38px, 5.1vw, 64px)/1.08 'Manrope', sans-serif; letter-spaci
 .orbit-two { width: 275px; height: 275px; border-style: dashed; }
 .art-card { width: 260px; height: 300px; padding: 28px; border-radius: 22px; background: linear-gradient(145deg, #214f41, #102f28); box-shadow: 0 30px 70px #173f3530; color: #fff; z-index: 1; display: flex; flex-direction: column; justify-content: space-between; transform: rotate(-5deg); }
 .art-card-label { font-size: 10px; letter-spacing: 3px; color: #b7d1c1; font-weight: 700; }
-.art-card-number { font: 800 104px 'Manrope', sans-serif; letter-spacing: -8px; color: #e0eee3; }
+.art-card-number { font: 800 104px 'Manrope', sans-serif; letter-spacing: -8px; color: #b7d1c1; }
 .art-card-caption { color: #bdd1c4; font-size: 11px; letter-spacing: .5px; }
 .art-leaf { position: absolute; z-index: 2; width: 72px; height: 34px; border-radius: 100% 0 100% 0; background: #a6c7a9; opacity: .8; }
 .leaf-one { top: 65px; right: 35px; transform: rotate(-25deg); }
