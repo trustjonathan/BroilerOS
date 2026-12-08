@@ -114,9 +114,27 @@ The backend must provide implementations of these contracts, or a deliberate ver
 
 ## 4. Architecture and technology decision gate
 
-The repository does not currently select a backend language/framework, database, ORM, authentication provider, hosting provider, object-storage provider, or queue. Do not write implementation code that assumes these decisions have already been made.
+Selected: Supabase managed PostgreSQL, Supabase Auth email/password for initial sign-in, and Render as the backend deployment target with GitHub as the source repository. Still to decide: backend language/framework, ORM/query layer, migration tooling, exact Supabase access pattern, and any notification delivery provider. Do not treat undecided items as selected.
 
 ### 4.1 Required architecture shape
+
+Deployment topology:
+
+```text
+GitHub repository (source of truth)
+        |
+        | deploy on approved push / merge
+        v
+Render (backend application, HTTPS)
+        |
+        | verified Supabase Auth JWT / server-side service calls
+        v
+Supabase PostgreSQL + RLS
+        |
+        +-- Supabase Auth (email/password)
+```
+
+Render hosts the backend application; Supabase remains the managed PostgreSQL and Auth platform. Keep database credentials, Supabase secret/service-role keys and other secrets in Render environment variables or an approved secret store. Never commit them to GitHub or expose them through the Vite client bundle. Configure production deployment from the intended GitHub branch and document build, start, health-check and rollback commands.
 
 Use a **modular monolith** for the first release:
 
@@ -154,7 +172,8 @@ Complete and record an ADR (Architecture Decision Record) for each item:
 | Database | Relational constraints, transactions, backup/restore, hosting cost and operational support | Supports transactions and referential integrity for farm/record/financial data |
 | Data access layer | Migration quality, type safety, query visibility and transaction support | Schema changes are reproducible and reviewable |
 | Authentication/session strategy | Browser/PWA behavior, secure cookie support, password recovery and account lifecycle | Session secrets are not exposed to browser JavaScript; CSRF protections are defined where applicable |
-| Hosting/runtime | Uganda user latency, HTTPS, persistent database, backups, logs, deploy rollback and cost | Recoverable deployment with documented operations |
+| Hosting/runtime | Render service configuration, Uganda user latency, HTTPS, logs, deploy rollback and cost | Recoverable deployment with documented operations |
+| GitHub-to-Render deployment | Branch protection, build/start commands, environment variables, deploy trigger and rollback | Reproducible deployment from the approved repository branch |
 | File storage | Need for farm/listing photos, private access, file size/type limits and deletion | No public bucket or unrestricted upload path |
 | Background jobs | Concrete approved asynchronous jobs and retry requirements | No queue is introduced without a real job requiring it |
 
@@ -692,6 +711,10 @@ Do not add numeric poultry thresholds, FCR, mortality alerts, profit forecasts, 
 - Environment variable inventory and secret rotation instructions.
 - Rate limiting and abuse monitoring.
 - Monitoring for authentication failures, API error rate, slow requests, failed writes and database availability.
+
+### Server-enforced notifications
+
+Notification decisions must not be trusted to the browser. The backend must determine whether an event qualifies for notification, whether the recipient is authorized to receive it, what content may be disclosed, and whether the event has already been processed. Persist notification events/delivery state where required; use idempotency to prevent duplicates and enforce retries/rate limits server-side. The client may display authorized notifications but must not create privileged notifications or choose arbitrary recipients. Notification channels and delivery providers are not selected yet. SMS is explicitly out of scope for the initial release. Do not activate push/email delivery merely because a demo type contains a `push_email` service identifier.
 
 ### Admin health screen
 
