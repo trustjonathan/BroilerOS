@@ -30,7 +30,7 @@ This roadmap is grounded in the current repository:
 4. **No success-shaped mocks in live mode.** A write is successful only after the server confirms it and the frontend refreshes or reconciles the authoritative result.
 5. **No client-side security.** Route visibility, React providers, disabled buttons, and TypeScript types are not authentication or authorization.
 6. **No premature microservices.** Start with a modular monolith and one relational data store unless measured requirements later justify another boundary.
-7. **No premature technology selection.** The current architecture document explicitly leaves backend technology and database selection open. Complete the decision gate in section 4 before adding a framework, ORM, database, hosting service, or queue.
+7. **Use the selected stack consistently.** Backend and database choices recorded in section 4 are approved architecture decisions. Do not introduce a competing ORM, migration framework, database or hosting service without a documented decision to change the architecture.
 8. **English and Luganda remain supported.** Store language-neutral codes and values; translate labels and messages at the presentation boundary.
 9. **Uganda-first data handling.** Monetary values are UGX in the current UI. Dates, phone numbers, district/location fields, units, and number formatting must be validated and handled consistently; do not silently reinterpret user input.
 10. **SMS is not part of this roadmap.** Do not add SMS providers, SMS costs, SMS settings, or SMS delivery paths. Reminder delivery channels remain out of scope until explicitly decided.
@@ -114,7 +114,7 @@ The backend must provide implementations of these contracts, or a deliberate ver
 
 ## 4. Architecture and technology decision gate
 
-Selected: Supabase managed PostgreSQL, Supabase Auth email/password for initial sign-in, Render as the backend deployment target with GitHub as the source repository, and **TypeScript on Node.js with Fastify** as the backend stack. Fastify is selected as the lightweight HTTP framework. Still to decide: data-access/query layer, migration tooling, exact Supabase access pattern, and any notification delivery provider. Do not treat undecided items as selected.
+Selected: Supabase managed PostgreSQL, Supabase Auth email/password for initial sign-in, Render as the backend deployment target with GitHub as the source repository, **TypeScript on Node.js with Fastify**, **`@supabase/supabase-js` as the backend data-access client**, and **Supabase CLI SQL migrations**. Ordinary farmer requests use a user-scoped Supabase client carrying the verified user's JWT so PostgreSQL RLS applies. Privileged server operations use a separately isolated server-only client only when explicitly required. The backend remains the only application API exposed to the PWA. Notification delivery provider/channels remain undecided; SMS is excluded.
 
 ### 4.1 Required architecture shape
 
@@ -175,7 +175,7 @@ Backend application
 
 Modules share one deployment and one database initially, but own their validation, service logic and persistence boundaries. Do not let one module write directly into another module's tables without going through its application/service boundary.
 
-### 4.2 Decisions required before choosing the stack
+### 4.2 Selected data-access and migration decisions
 
 Complete and record an ADR (Architecture Decision Record) for each item:
 
@@ -183,16 +183,45 @@ Complete and record an ADR (Architecture Decision Record) for each item:
 | --- | --- | --- |
 | Backend runtime/framework | TypeScript + Node.js + Fastify selected; verify supported Node LTS on Render, schema validation, testing and maintainability | Owner can run, debug, test and deploy the Fastify service confidently |
 | Database | Relational constraints, transactions, backup/restore, hosting cost and operational support | Supports transactions and referential integrity for farm/record/financial data |
-| Data access layer | Migration quality, type safety, query visibility and transaction support | Schema changes are reproducible and reviewable |
+| Data access layer | `@supabase/supabase-js`, generated database types, user-JWT propagation and isolated privileged operations | RLS applies to user-scoped requests; no privileged key reaches the browser or normal request path |
 | Authentication/session strategy | Browser/PWA behavior, secure cookie support, password recovery and account lifecycle | Session secrets are not exposed to browser JavaScript; CSRF protections are defined where applicable |
 | Hosting/runtime | Render service configuration, Uganda user latency, HTTPS, logs, deploy rollback and cost | Recoverable deployment with documented operations |
 | GitHub-to-Render deployment | Branch protection, build/start commands, environment variables, deploy trigger and rollback | Reproducible deployment from the approved repository branch |
 | File storage | Need for farm/listing photos, private access, file size/type limits and deletion | No public bucket or unrestricted upload path |
 | Background jobs | Concrete approved asynchronous jobs and retry requirements | No queue is introduced without a real job requiring it |
 
-**Do not treat PostgreSQL, Node/Express, Prisma, Supabase, Firebase, or any hosting vendor as selected.** They may be evaluated, but none is approved by the current repository architecture.
+**Do not add Prisma, Drizzle, TypeORM, Kysely or another ORM/query builder to the initial implementation.** The selected Supabase client and SQL migration workflow are intentionally the smallest coherent stack. Reopen this decision only if measured query complexity or transaction requirements justify it.
 
-### 4.3 Architecture qualities required regardless of stack
+### 4.3 Data access implementation rules
+
+**Selected client:** `@supabase/supabase-js` in the Fastify backend. Use the Supabase Data API from the server rather than opening a general-purpose PostgreSQL connection pool for ordinary application reads and writes.
+
+- Create a request-scoped, user-authenticated Supabase client after Fastify has verified the bearer access token. Forward that exact token in the client's `Authorization` header. Disable browser-style session persistence/automatic refresh in this server client.
+- Verify tokens with Supabase Auth (`auth.getUser(token)` or the currently documented equivalent) before trusting the identity. Never trust a JWT merely because it can be decoded locally.
+- Ordinary farmer queries and writes must run under the caller's JWT and PostgreSQL `authenticated` role so `auth.uid()` and RLS policies enforce row access. Service-layer checks must still verify farm membership/ownership and business permissions.
+- Never accept a user ID, role, farm owner ID or authorization scope from request data as the source of identity. Derive the actor from the verified token and the resource scope from database relationships.
+- Keep any secret/service-role client in a separate server-only module with a narrow interface. Do not expose it as a general repository dependency, do not use it for ordinary farmer CRUD, and do not allow it to silently bypass RLS. Every privileged call needs an explicit authorization check, reason and audit event where appropriate.
+- Generate TypeScript database types from the reviewed Supabase schema using the Supabase CLI and commit the generated type file. Use these types in data-access modules; they do not replace TypeBox runtime validation or database constraints.
+- Keep Supabase calls inside domain-specific repositories/adapters. Fastify route handlers call services; services enforce business rules and call repositories. React screens never call Supabase directly and never contain database queries.
+- `supabase-js` does not provide a general multi-statement transaction API. Any operation that must update multiple rows atomically (for example flock ledger and batch balance, or financial record plus audit event) must be implemented as a reviewed PostgreSQL function/RPC or another explicitly transactional server-side database operation. Prefer `SECURITY INVOKER`; if `SECURITY DEFINER` is genuinely required, pin a safe `search_path`, restrict EXECUTE grants, validate `auth.uid()`/permissions inside the function and test it as an attacker would.
+- Use query-builder filters with bound values. For complex SQL, use reviewed migration-defined functions/views rather than concatenating request values into SQL.
+
+**Selected migration system:** Supabase CLI with version-controlled SQL migration files under `supabase/migrations/`. Use `supabase/config.toml` for local project configuration and `supabase/seed.sql` only for deterministic non-production seed data. Local development and tests use the Supabase CLI local stack. Apply reviewed migrations to hosted environments through a protected, explicit deployment step (`supabase db push` or the current supported equivalent); do not make undocumented production schema changes in the Dashboard.
+
+Migration rules:
+
+1. One ordered, timestamped SQL migration per coherent schema change; commit it with the application change that depends on it.
+2. Review table grants, RLS enablement/policies, indexes, constraints, functions and triggers in the same change as the schema they protect.
+3. Test a clean database reset and an upgrade from the previous migration state before merge. Add database-level authorization tests (pgTAP or equivalent) for RLS and privileged functions.
+4. Generate and commit TypeScript database types after schema changes; CI should detect stale generated types.
+5. Keep production migration credentials separate from Render runtime secrets. Restrict them to maintainers/protected CI, never to the browser or normal API process.
+6. Prefer forward-fix migrations over automatic destructive rollback. For risky changes, use expand/migrate/contract: add compatible schema, backfill safely, deploy code, then remove obsolete schema in a later reviewed migration.
+7. Never edit an already-applied migration to change production history. Add a new migration.
+8. Do not place real farmer data, passwords, production admin identities or secrets in seed files.
+
+The initial implementation does not need an ORM, a second migration framework, a separate database driver or a custom connection pool. Add one only through a reviewed architecture change supported by concrete requirements.
+
+### 4.4 Architecture qualities required regardless of stack
 
 - HTTPS only in deployed environments.
 - Strict input validation at the API boundary.
@@ -202,7 +231,7 @@ Complete and record an ADR (Architecture Decision Record) for each item:
 - UTC timestamps in storage; convert for display using a documented timezone policy.
 - Consistent API error envelope and request correlation ID.
 - Structured logs that exclude passwords, tokens, private message content and unnecessary personal data.
-- Database migration scripts checked into version control.
+- Supabase CLI SQL migrations checked into version control and applied through a protected deployment workflow.
 - Automated backup and restore verification.
 - Environment-specific secrets outside source control.
 - Health/readiness endpoints that do not expose secrets or personal data.
