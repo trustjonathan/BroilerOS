@@ -164,3 +164,32 @@ No backend package, Fastify server, Supabase project/schema, authentication cook
 ### Next milestone
 
 Review and approve the remaining account lifecycle, farm ownership/membership and admin permission decisions. Then scaffold the backend foundation and local Supabase CLI workflow, test authentication/session handling and RLS, and implement one end-to-end farmer vertical slice behind the existing `UserWorkspaceDataSource` contract.
+
+## Adopted account registration and email verification policy — 2026-12-08
+
+**Status:** Approved and documented. No implementation or tests have been performed.
+
+### Decisions recorded
+
+- Farmers may self-register without an invitation.
+- Administrator accounts are invitation-only; public registration cannot assign administrator privileges.
+- Email verification is mandatory before private farm functionality.
+- Verification links expire after 24 hours.
+- Successful verification automatically establishes the persistent server-managed BFF session.
+- Unverified users may access public information but cannot create farms or access private farm records.
+- Password recovery uses email only; SMS is excluded.
+- Successful password reset revokes existing sessions.
+- Changing an email address requires verification of the new address.
+- Supabase Auth remains responsible for password storage and verification.
+
+### Documentation updated
+
+- `docs/BACKEND_STRUCTURE_AND_AUTH_FLOW.md` — detailed policy, access gates, callback/session expectations and acceptance criteria.
+- `docs/SECURITY_ARCHITECTURE.md` — security requirements and required tests.
+- `docs/BACKEND_ROADMAP.md` — adopted product decisions and implementation verification requirements.
+- `docs/DATABASE_WORKFLOW.md` — account lifecycle requirements and database enforcement boundary.
+
+### Still not implemented
+
+No registration endpoint, invitation workflow, email template, Supabase Auth setting, verification callback, session cookie, password recovery endpoint, email-change flow, database policy or automated test has been created or configured as part of this documentation update. The 24-hour link expiry and automatic session establishment must be verified against the actual Supabase configuration and selected Fastify cookie/session adapter before release.
+
