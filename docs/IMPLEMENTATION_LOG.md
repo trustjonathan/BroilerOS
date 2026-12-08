@@ -486,3 +486,26 @@ The error handler also now gives safe, specific codes/messages for common 401, 4
 ### Code review follow-up — unmatched route handling
 
 A further review confirmed that Fastify routes unmatched requests through `setNotFoundHandler`, separately from the normal error handler. A dedicated not-found handler is now registered so 404 responses use the same safe error envelope and server-generated request ID. The existing integration test checks this contract. Automated execution is still pending.
+
+
+## Milestone 9 verification feedback — first local backend run
+
+**Status:** Initial local execution completed; one TypeScript compile error identified and corrected in source. Final rerun is pending.
+
+### User-reported results
+
+- Backend dependency installation completed; npm reported zero vulnerabilities.
+- All 8 existing backend tests passed.
+- Backend typecheck and build both failed on the same strict TypeScript error: Fastify's error-handler callback value is typed as `unknown`, but the response helper required `FastifyError`.
+- npm reported an engine mismatch because the user's active Node runtime was `v20.11.0`, while this backend and one installed dependency require Node 22 or newer. The repository's selected runtime is Node `22.23.5`.
+
+### Correction committed
+
+- Changed the error-normalization helper to accept `unknown`.
+- Added a safe status-code reader that only accesses `statusCode` after checking that the thrown value is a non-null object with a numeric status code.
+- Added an integration test proving that unexpected exception details are not returned to API clients.
+- Existing response mapping and server-side error logging are retained.
+
+### Required re-verification
+
+Use Node `22.23.5`, then run backend typecheck, tests and build again. Re-run the frontend typecheck/build after the backend gate passes. Do not mark the foundation complete until the new integration test and all compiler/build checks pass under the selected runtime.

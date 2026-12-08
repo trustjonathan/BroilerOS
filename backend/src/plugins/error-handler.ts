@@ -1,4 +1,4 @@
-import type { FastifyError, FastifyInstance } from "fastify";
+import type { FastifyInstance } from "fastify";
 
 interface ApiErrorResponse {
   error: {
@@ -8,11 +8,20 @@ interface ApiErrorResponse {
   };
 }
 
+function readHttpStatus(error: unknown): number {
+  if (typeof error !== "object" || error === null || !("statusCode" in error)) {
+    return 500;
+  }
+
+  const statusCode = error.statusCode;
+  return typeof statusCode === "number" ? statusCode : 500;
+}
+
 function toSafeErrorResponse(
-  error: FastifyError,
+  error: unknown,
   requestId: string,
 ): { statusCode: number; body: ApiErrorResponse } {
-  const candidateStatus = error.statusCode ?? 500;
+  const candidateStatus = readHttpStatus(error);
   const statusCode =
     candidateStatus >= 400 && candidateStatus < 500
       ? candidateStatus
