@@ -196,8 +196,9 @@ Complete and record an ADR (Architecture Decision Record) for each item:
 
 **Selected client:** `@supabase/supabase-js` in the Fastify backend. Use the Supabase Data API from the server rather than opening a general-purpose PostgreSQL connection pool for ordinary application reads and writes.
 
-- Create a request-scoped, user-authenticated Supabase client after Fastify has verified the bearer access token. Forward that exact token in the client's `Authorization` header. Disable browser-style session persistence/automatic refresh in this server client.
-- Verify tokens with Supabase Auth (`auth.getUser(token)` or the currently documented equivalent) before trusting the identity. Never trust a JWT merely because it can be decoded locally.
+- Use the selected BFF session design: the PWA sends an HttpOnly session cookie to Fastify; the server-side session adapter resolves/refreshes the Supabase Auth session. The browser does not receive Supabase access or refresh tokens.
+- After session verification, create a request-scoped Supabase client and forward that request's verified access token in its `Authorization` header. Disable browser-style session persistence and never share mutable user auth state between requests.
+- Verify identity with the Supabase Auth method supported by the pinned client version (for example, verified `getClaims()` or `getUser()` where a fresh Auth-server record is required). Never trust `getSession().user` alone or a JWT merely because it can be decoded locally.
 - Ordinary farmer queries and writes must run under the caller's JWT and PostgreSQL `authenticated` role so `auth.uid()` and RLS policies enforce row access. Service-layer checks must still verify farm membership/ownership and business permissions.
 - Never accept a user ID, role, farm owner ID or authorization scope from request data as the source of identity. Derive the actor from the verified token and the resource scope from database relationships.
 - Keep any secret/service-role client in a separate server-only module with a narrow interface. Do not expose it as a general repository dependency, do not use it for ordinary farmer CRUD, and do not allow it to silently bypass RLS. Every privileged call needs an explicit authorization check, reason and audit event where appropriate.
@@ -220,6 +221,8 @@ Migration rules:
 8. Do not place real farmer data, passwords, production admin identities or secrets in seed files.
 
 The initial implementation does not need an ORM, a second migration framework, a separate database driver or a custom connection pool. Add one only through a reviewed architecture change supported by concrete requirements.
+
+See [Backend Structure and Authentication-to-Database Request Flow](./BACKEND_STRUCTURE_AND_AUTH_FLOW.md) for the proposed folder tree, Fastify plugin order, cookie/CSRF design, exact request lifecycle, module responsibilities and test matrix.
 
 ### 4.4 Architecture qualities required regardless of stack
 
@@ -443,7 +446,7 @@ The routes below are a proposed API surface to be reviewed against the final dom
 - `POST /api/v1/auth/password/reset`
 - `GET /api/v1/me`
 
-Choose cookie/session mechanics in the architecture decision. For browser/PWA use, prefer secure, HttpOnly, SameSite cookies where compatible; define CSRF protection for state-changing requests. Password reset must use a verified channel selected in the auth decision. Do not assume SMS.
+Use the selected BFF pattern: a server-managed HttpOnly, Secure, SameSite cookie; the PWA calls Fastify with credentials included and never receives Supabase tokens. Require CSRF protection for state-changing requests and exact-origin CORS. The precise cookie helper/version must pass a Fastify compatibility and refresh-rotation test before production. Password reset/verification policy remains gated; SMS is excluded. See [Backend Structure and Authentication-to-Database Request Flow](./BACKEND_STRUCTURE_AND_AUTH_FLOW.md).
 
 **Farmer workspace**
 - `GET /api/v1/workspace` — aggregate snapshot for the current user's permitted farm context.
