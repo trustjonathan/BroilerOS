@@ -378,3 +378,49 @@ Use UBOS administrative-unit codes and hierarchy as the authoritative baseline. 
 - Updated `docs/ONBOARDING_AND_PRODUCT_TOUR.md`, `docs/DATABASE_WORKFLOW.md`, `docs/FRONTEND_API_CONTRACT.md` and `docs/IMPLEMENTATION_MAP.md`.
 
 No application code, route, database schema or SQL migration was changed. Archive/deletion, ownership transfer, shared access, active-farm persistence and house lifecycle remain separate decisions.
+
+
+## Milestone 8 — Remaining farm and house lifecycle decisions settled
+
+**Status:** Product decisions approved and documented; implementation not started.
+
+### Farm lifecycle
+
+- Archive/restore rather than hard-delete; retain operational and financial history.
+- Archiving is blocked while active batches exist. Active listings are paused; enquiries/history remain available to the owner.
+- Archived farms are hidden from normal selection and read-only. Restore does not automatically republish listings.
+- Ownership transfer and shared membership are not supported in the first release.
+- Permanent erasure, if legally required, is handled through a separate privacy/retention workflow.
+
+### Active farm selection
+
+- Remember selection per browser/device, not globally across devices.
+- Store only a convenience farm ID locally; backend validates ownership and non-archived state on every request.
+- With one farm, select automatically. With multiple farms and no valid saved selection, show the picker rather than silently choosing the first.
+- Logout clears the local preference only.
+
+### House lifecycle
+
+- Owner can rename a house and change/clear its planned capacity.
+- Archive rather than hard-delete or merge; block archive while an active batch exists.
+- Archived houses cannot receive new batches or operational activity; history remains readable. Restore is owner-only.
+
+### Batch occupancy
+
+- Confirmed rule: maximum one active batch per house.
+- New batch requires a non-archived house without an active batch.
+- Completion is an explicit confirmed action; target-sale date does not auto-complete a batch.
+- Enforce with a PostgreSQL partial unique index or equivalent concurrency-safe database constraint, not only an application check.
+- Completed batches retain history and are not reopened through ordinary farmer actions.
+
+### Onboarding and tour
+
+- First-batch setup is optional and appears in the checklist/dashboard only when an eligible house exists.
+- Tour steps are enabled only for features whose real behavior and server-side enforcement have been verified. Do not promise reminders, offline sync, exports, privacy controls, account deletion, marketplace messaging or veterinary content based only on preview UI.
+- English is the source copy. Luganda needs fluent-speaker and broiler-farmer review before release.
+
+### Documentation updated
+
+Updated the farm/house specification, onboarding tour specification, database workflow, API contract and implementation map to record these decisions. No source code, routes, database schema or migrations were changed.
+
+Remaining separate decisions: account-wide multi-farm dashboard; legal permanent-erasure process; future shared memberships/ownership transfer/house merging; and any stocking-density hard limits pending qualified poultry-domain validation.
