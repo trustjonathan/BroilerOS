@@ -1566,3 +1566,74 @@ The following account lifecycle policies are approved. They are requirements for
 
 The unverified-user restriction must be enforced by the backend and appropriate database authorization/RLS boundaries. Do not rely on frontend route visibility or client-supplied verification flags. Detailed request flow and acceptance tests are maintained in [Backend Folder Structure and Authentication-to-Database Request Flow](./BACKEND_STRUCTURE_AND_AUTH_FLOW.md).
 
+
+
+---
+
+## 10. Approved product decision: multiple farms per farmer account
+
+**Decision recorded:** A single farmer account can own and operate multiple farms.
+
+This changes the farm ownership model from an assumed single farm per user to a one-to-many relationship:
+
+```text
+auth.users / application users
+  |
+  | one user owns many farms
+  +---- farms (owner_user_id)
+          |-- houses
+          |-- batches
+          |     |-- farm_records
+          |     |-- flock_ledger_events
+          |     |-- sales
+          |-- expenses
+          |-- marketplace_listings
+```
+
+### Initial access policy
+
+- Each farm has one owning user for the initial release.
+- The owner can access all farm-scoped records belonging to that farm.
+- One owner may access all farms they own, but each workspace request and mutation is scoped to one explicitly selected farm.
+- Shared access by employees, family members, farm managers or other accounts is **not** approved. Do not enable farm membership invitations or collaborator permissions in the first implementation.
+- The logical model may be extended later with a farm-membership relation, but RLS and application authorization must remain owner-only until that later decision is approved.
+
+### Database requirements
+
+1. Farms have a non-null owner reference to the authenticated application user / Supabase Auth user.
+2. Add an index supporting farm lookup by owner.
+3. Every farm-owned table must have a farm scope, either directly or through a parent with composite relationship constraints.
+4. Child records must not be attachable to a house, batch or listing belonging to a different farm.
+5. RLS must allow an authenticated user to access only farms they own and child records whose farm owner is that user.
+6. A farm ID from the client is a selector, not proof of authorization. Verify ownership in both service logic and RLS.
+7. The farmer workspace read model must be built for one selected farm at a time. Account-wide farm listing is a separate query.
+8. Account-level preferences/profile remain user-scoped; farm name, location, houses and production/financial data remain farm-scoped.
+9. Do not cascade-delete farm financial/production history. Archive/delete lifecycle remains a separate product decision.
+
+### API and frontend consequences
+
+The existing `UserWorkspaceSnapshot` has a singular `farm` property and current mutations omit farm IDs. Before live provider integration:
+
+- Add a farm list operation.
+- Add a farm creation operation for onboarding and subsequent farm creation.
+- Add explicit selected-farm context and farm switching.
+- Load the workspace snapshot for the selected farm.
+- Include farm scope in all farm-scoped mutation commands or provide an explicit typed context that the live adapter passes to the API.
+- Keep the server as the authority for owner checks; never trust a selected ID without authorization.
+- Test that selecting Farm A never displays or mutates Farm B's data, and that a user cannot access a farm owned by another account.
+
+Suggested API routes for design purposes (not implemented):
+- `GET /api/v1/farms` — list farms owned by the authenticated user.
+- `POST /api/v1/farms` — create a farm owned by the authenticated user.
+- `GET /api/v1/farmer/workspace?farmId=...` — load one selected farm's workspace after ownership validation.
+
+### Decisions still open
+
+- Whether farm names must be unique per owner.
+- Whether a user may archive a farm and how archived farms appear in selection.
+- Whether ownership transfer is ever supported.
+- Whether a farm can have more than one owner (not supported in the initial owner-only model).
+- Exact farm creation fields and whether house creation occurs in the same onboarding transaction.
+- Whether any account-wide dashboard is needed in addition to the selected-farm dashboard.
+
+These open points do not reverse the approved multi-farm requirement. They must be resolved before the corresponding schema constraints or UI workflows are implemented.
