@@ -349,3 +349,16 @@ The exact first-release form fields and workflows are settled in [Farm and House
 Proposed house routes: `GET /api/v1/farms/:farmId/houses` and `POST /api/v1/farms/:farmId/houses`. These are design proposals, not implemented endpoints.
 
 Farm archive/deletion, ownership transfer, shared memberships, active-farm persistence across devices, house edit/delete and the one-active-batch-per-house rule remain separately gated decisions.
+
+
+## Approved farm, house and batch lifecycle contract
+
+The first-release lifecycle rules are specified in [Farm and House Setup Specification](./FARM_SETUP_SPECIFICATION.md):
+
+- Add owner-authorized farm archive/restore operations. Archive is blocked while active batches exist; it pauses active farm listings and preserves all history. Hard delete and ownership transfer are not supported.
+- Active farm selection is stored per device/browser as a convenience preference only. The backend validates owner and non-archived status on every request. If no valid selection exists and multiple farms are available, return/show an explicit farm picker rather than choosing the first farm.
+- Add owner-authorized house update (rename/capacity) and archive/restore operations. House archive is blocked while an active batch exists. Preserve house, batch and record history.
+- Enforce at most one active batch per house with a concurrency-safe PostgreSQL constraint. Explicit completion releases the house for another batch; target date alone never completes it.
+- Do not expose hard-delete, merge, ownership-transfer or shared-membership operations in the first release.
+
+These are approved product rules. Endpoint naming and response DTOs should be finalized during API schema design; no routes or handlers are claimed implemented.
