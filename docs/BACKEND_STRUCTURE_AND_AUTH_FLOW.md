@@ -894,3 +894,54 @@ Until a decision is approved, use restrictive defaults: deny access, keep the ro
 - [Fastify TypeScript](https://fastify.dev/docs/latest/Reference/TypeScript/)
 - [Fastify plugins](https://fastify.dev/docs/latest/Reference/Plugins/)
 - [Fastify validation and serialization](https://fastify.dev/docs/latest/Reference/Validation-and-Serialization/)
+
+## Adopted account registration and email verification policy
+
+**Decision status:** Approved product and security policy — 2026-12-08.  
+**Implementation status:** Not implemented. This section records requirements; it does not claim that Supabase Auth settings, email templates, API routes, cookies or database controls have been configured.
+
+### Registration and account privileges
+
+- Farmer accounts use open self-registration. A farmer does not need an invitation to create an account.
+- Administrator accounts are invitation-only. Public registration must never allow a registrant to choose, submit or self-assign an administrator role.
+- The invitation and role-granting workflow must be controlled by trusted server-side logic and an authorized administrator. The exact invitation mechanism and administrator permission matrix remain implementation decisions.
+- Email verification confirms control of the email mailbox; it does not by itself prove a person's identity, farm ownership, or professional qualification.
+
+### Email verification and access gates
+
+- Email verification is mandatory before a user can access private farm functionality.
+- Verification is completed through an email verification link.
+- A verification link expires 24 hours after it is issued. The implementation must configure and test the provider's actual link lifetime; do not claim this behavior until verified in the deployed Supabase Auth configuration.
+- Successful verification should automatically establish the user's persistent authenticated session through the Fastify BFF, so the user is not required to complete a separate sign-in immediately after verifying.
+- Until verification succeeds, the user may access public information, including public knowledge content and the public onboarding experience.
+- Until verification succeeds, the user must not create farms or create, read, update, or otherwise access private farm records or other private farm functionality. Backend authorization must enforce this restriction; hiding buttons or routes in the PWA is not sufficient.
+- Verification links must be handled safely: invalid, expired, already-used and already-verified cases must produce truthful, understandable outcomes. A verified account must not be forced through verification repeatedly.
+
+### Password recovery
+
+- Password recovery uses email only. SMS recovery and SMS authentication are out of scope.
+- Password-reset flows must not disclose whether an email address belongs to an existing account.
+- A successful password reset revokes existing authenticated sessions. The user must authenticate again after the reset.
+- Supabase Auth remains responsible for password storage and password verification; BroilerOS must not store plaintext passwords or implement its own password-hashing/authentication system.
+
+### Email address changes
+
+- Changing an account's email address requires verification of the new email address.
+- The existing verified address must not simply be treated as proof that the replacement address is controlled by the user. Private account state must follow the provider's verified-email state and the approved change flow.
+
+### Implementation and acceptance requirements
+
+Before this policy is considered implemented, verify all of the following:
+
+1. Public farmer registration works without an invitation.
+2. Public registration cannot create or assign an administrator account or role.
+3. An unverified account can access public information but is denied private farm endpoints, including direct API requests.
+4. A verification link expires at 24 hours in the actual Supabase Auth configuration.
+5. A valid verification callback establishes the persistent server-managed BFF session without exposing access or refresh tokens to browser JavaScript.
+6. Expired, invalid, replayed and already-consumed verification links are handled safely and clearly.
+7. Password recovery is email-only, avoids account enumeration, and a successful reset revokes existing sessions.
+8. An email change is not treated as complete until the new address is verified.
+9. No SMS provider, SMS OTP, or SMS recovery path is introduced by this policy.
+
+These requirements must be tested against the actual Supabase Auth configuration, Fastify cookie/session adapter, and deployed callback origins. The adopted farmer session lifetime policy in section 3.1.1 remains applicable after verification: persistent session, 90-day rolling inactivity expiry and 180-day absolute maximum age.
+
