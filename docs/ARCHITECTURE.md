@@ -67,30 +67,28 @@ To connect a future backend, implement `AdminDataSource` with the chosen API cli
 
 Internal identifiers and future database/API fields must remain language-neutral. Translate only text presented to people.
 
-## Proposed future system boundary (not implemented)
+## Selected future system boundary (not implemented)
 
 ```text
-Mobile browser / PWA
+Mobile browser / React PWA
         |
+        | HTTPS + secure HttpOnly session cookie
         v
-React + TypeScript client
+Fastify API (TypeScript / Node.js on Render)
         |
-        | HTTPS JSON API
+        +---- Supabase Auth email/password
+        +---- Authentication, CSRF and authorization
+        +---- Domain services and repositories
+        +---- Request-scoped Supabase JS client
+        |
+        | Supabase Data API + verified user JWT
         v
-Backend API (technology to be selected after workflow validation)
-        |
-        +---- Authentication and authorization
-        +---- Farm and flock/batch management
-        +---- Daily records and calculations
-        +---- Reporting
-        |
-        v
-Relational database (PostgreSQL is a candidate, not yet selected)
+Supabase PostgreSQL + grants + RLS
 ```
 
-Do not add backend infrastructure until the first farmer workflow and required data have been agreed. Keep the first release as a modular monolith; microservices are unnecessary for the initial product.
+The selected backend and database stack is documented in [Backend Roadmap](./BACKEND_ROADMAP.md). The detailed backend directory tree and authentication-to-database lifecycle are in [Backend Structure and Authentication-to-Database Request Flow](./BACKEND_STRUCTURE_AND_AUTH_FLOW.md). This is still a planned architecture; no backend or production authentication flow is implemented. Keep the first release as a modular monolith; microservices are unnecessary for the initial product.
 
-## Future file-to-feature map
+## Future frontend file-to-feature map
 
 | Feature | Expected area (to be created when needed) |
 | --- | --- |
@@ -100,6 +98,6 @@ Do not add backend infrastructure until the first farmer workflow and required d
 | Broiler calculations | `src/features/calculations/` |
 | API client | `src/lib/api/` |
 | Shared domain types | `src/types/` |
-| Backend modules | Decide after backend selection |
+| Backend modules | `backend/src/modules/` (planned; see backend structure document) |
 
 These are proposed destinations, not existing directories.
