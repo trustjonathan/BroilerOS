@@ -880,6 +880,19 @@ Never update documentation to say a feature is live until the corresponding impl
 
 ---
 
+## Adopted farmer session lifetime policy
+
+The product decision is to minimize repeated logins for farmers:
+
+- Persistent server-managed cookie; login survives browser close and device restart.
+- 90-day inactivity expiry, renewed on valid authenticated activity.
+- 180-day absolute maximum session age from original sign-in; activity does not extend this cap.
+- Separate revocable sessions per device/browser.
+- Logout and approved password/account-security events revoke sessions.
+- Fresh authentication may be required for high-risk actions, not routine farm work.
+
+This policy is documented in detail in [Backend Folder Structure and Authentication-to-Database Request Flow](./BACKEND_STRUCTURE_AND_AUTH_FLOW.md), section 3.1.1. The policy is adopted; implementation, provider compatibility checks and security tests remain outstanding.
+
 ## 16. Open decisions — do not guess
 
 The following questions must be resolved before the related implementation:
