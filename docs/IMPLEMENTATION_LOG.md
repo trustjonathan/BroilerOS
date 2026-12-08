@@ -343,3 +343,38 @@ No onboarding/tour code or automated tests have been created. The document is a 
 - Empty states for farms with no houses and/or no active batches must be helpful and must not imply setup failure.
 
 Updated `docs/ONBOARDING_AND_PRODUCT_TOUR.md` to replace the former open question with this approved decision. No application code or database migration was changed.
+
+
+## Milestone 7 — Farm and house setup decisions settled
+
+**Status:** Product decisions approved and documented; implementation not started.
+
+### Approved farm fields
+
+- Farm name: required, trimmed, 2–80 characters; names need not be unique per owner.
+- District/city: required and selected from maintained Uganda administrative-unit data.
+- Sub-county/division/town council, parish/ward and village/cell: optional cascading administrative selections.
+- Region/sub-region: derived from the selected administrative unit, not entered separately.
+- Farm description: optional, maximum 500 characters.
+- Account phone is not duplicated as a farm contact field; public contact sharing remains separate and consent-controlled.
+- Farm creation and first-house creation are separate transactions. A farm with zero houses is valid.
+
+### Approved house workflow
+
+- House name is required, trimmed, 1–40 characters, and unique within the farm after case normalization.
+- Planned bird capacity is optional; if supplied it must be a positive whole number. It is informational initially, not an automatic stocking-density enforcement rule.
+- Farmers add houses one at a time and may choose Add another house or Finish.
+- No placeholder house is created. A farm with no houses has a helpful empty state; batch creation directs the farmer to add a house first.
+- House occupancy is derived from the batch relationship, not manually selected during house creation.
+- The existing demo's one-active-batch-per-house behavior remains to be confirmed before production enforcement.
+
+### Data-source decision
+
+Use UBOS administrative-unit codes and hierarchy as the authoritative baseline. Maintain a versioned local copy; validate imported updates against UBOS releases. Lower-level location fields remain optional so an incomplete dataset never blocks farm creation when district/city is known.
+
+### Documentation updated
+
+- Created `docs/FARM_SETUP_SPECIFICATION.md` with fields, validation, workflow, API/database implications and acceptance tests.
+- Updated `docs/ONBOARDING_AND_PRODUCT_TOUR.md`, `docs/DATABASE_WORKFLOW.md`, `docs/FRONTEND_API_CONTRACT.md` and `docs/IMPLEMENTATION_MAP.md`.
+
+No application code, route, database schema or SQL migration was changed. Archive/deletion, ownership transfer, shared access, active-farm persistence and house lifecycle remain separate decisions.
