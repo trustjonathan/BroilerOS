@@ -728,6 +728,21 @@ Until a decision is made, use the restrictive behavior: deny, disable or mark un
 
 ---
 
+## Adopted authentication session lifetime policy
+
+BroilerOS adopts a persistent, low-friction farmer login policy:
+
+- Farmers normally sign in once and remain signed in across browser closes and device restarts.
+- The authentication cookie is persistent and server-managed.
+- A session expires after **90 days of inactivity**.
+- A session has an **absolute maximum age of 180 days** from original sign-in; normal activity cannot extend this cap.
+- Valid activity may renew the rolling inactivity window.
+- Each device/browser has a separate revocable session.
+- Logout revokes the current session. Password/security events and account disablement revoke affected sessions.
+- High-risk account/security actions may require fresh authentication; ordinary farm work should not repeatedly prompt for a password.
+
+The backend validates every protected request; a cookie is a session credential, not proof of permission to access every farm or resource. Enforce cookie/server expiry agreement, secure cookie attributes, CSRF protection, token secrecy, refresh-token rotation safety and session revocation. These are adopted requirements, not implemented controls. The detailed policy and implementation requirements are in [Backend Folder Structure and Authentication-to-Database Request Flow](./BACKEND_STRUCTURE_AND_AUTH_FLOW.md), section 3.1.1.
+
 ## 19. Definition of security readiness
 
 BroilerOS is not security-ready merely because authentication screens exist or a database connection works.
