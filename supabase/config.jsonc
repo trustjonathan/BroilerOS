@@ -1,0 +1,5 @@
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  // Local CLI project identifier. This is not a hosted Supabase project ref.
+  "project_id": "broileros-local"
+}

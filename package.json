@@ -7,7 +7,15 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc -b --pretty"
+    "typecheck": "tsc -b --pretty",
+    "supabase:version": "npx --yes supabase@3.5.0 --version",
+    "supabase:validate": "npx --yes supabase@3.5.0 config validate",
+    "db:start": "npx --yes supabase@3.5.0 start",
+    "db:stop": "npx --yes supabase@3.5.0 stop",
+    "db:status": "npx --yes supabase@3.5.0 status",
+    "db:reset": "npx --yes supabase@3.5.0 db reset",
+    "db:lint": "npx --yes supabase@3.5.0 db lint",
+    "db:migration:new": "npx --yes supabase@3.5.0 migration new"
   },
   "dependencies": {
     "i18next": "^25.5.2",

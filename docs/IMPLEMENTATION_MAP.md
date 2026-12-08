@@ -150,6 +150,8 @@ For every phase:
 
 ## Phase 3 — Establish Supabase project tooling and migration discipline
 
+**Status:** Repository configuration and workflow implemented; local Docker/database verification remains a required gate.
+
 **Goal:** Make database changes repeatable, reviewable and safe before creating application tables.
 
 **Read first:**
@@ -167,11 +169,15 @@ For every phase:
 7. Keep development, staging and production Supabase projects/environments distinct where available.
 
 **Exit evidence:**
-- Supabase CLI version and commands documented.
+- Supabase CLI version and commands documented and pinned.
+- Supabase config validation passes locally and in GitHub Actions.
 - A clean local database can be started and migrated from an empty state.
-- Migration history is version-controlled.
-- Seed data is clearly development/test-only.
+- Migration history is version-controlled; each migration has been reset-tested.
+- Seed data is absent or explicitly synthetic and development-only.
+- Local, staging and production targets are clearly separated.
 - No production schema has been changed manually outside the migration process.
+
+**Current remaining gate:** Run the Phase 3 local Docker/database verification commands in the Phase 3 workflow document. Phase 3 is not complete until that evidence is recorded.
 
 **Do not:** create a large schema in one unreviewed migration, place credentials in Git, or apply untested migrations to production.
 

@@ -509,3 +509,36 @@ A further review confirmed that Fastify routes unmatched requests through `setNo
 ### Required re-verification
 
 Use Node `22.23.5`, then run backend typecheck, tests and build again. Re-run the frontend typecheck/build after the backend gate passes. Do not mark the foundation complete until the new integration test and all compiler/build checks pass under the selected runtime.
+
+
+## Phase 3 — Supabase CLI and migration tooling foundation
+
+**Status:** Repository implementation committed; local Docker/database verification is pending.
+
+### Implemented
+
+- Pinned Supabase CLI version 3.5.0 in root npm scripts using an exact npx package version. This avoids an unpinned global CLI and does not add a runtime dependency to the frontend or backend.
+- Added supabase/config.jsonc with the Supabase config schema and a local-only project identifier. No hosted project reference, database password, access token or service-role key is stored in the repository.
+- Added a tracked supabase/migrations/README.md to establish SQL migration naming, immutability, clean-reset review and forward-correction rules without inventing application tables.
+- Added root scripts for CLI version/config validation, local stack start/stop/status, local database reset/lint and migration creation.
+- Added GitHub Actions configuration validation for changes to Supabase configuration and migration files.
+- Updated the root README, implementation map and database workflow with local commands, environment separation and safety rules.
+- Added ignores for Supabase CLI machine-local state.
+
+### Deliberately not implemented
+
+- No hosted Supabase project was created or linked.
+- No application tables, auth settings, RLS policies, extensions, seed records or database functions were created.
+- No hosted database was modified.
+- No production migration deployment or automatic remote push was configured.
+- Database TypeScript generation output location remains deferred until the first schema exists.
+
+### Required local verification
+
+- Confirm Node.js 22.23.5 through Volta.
+- Run npm run supabase:version and npm run supabase:validate.
+- With Docker Desktop running, run npm run db:start, npm run db:status, npm run db:reset, npm run db:lint, and npm run db:stop.
+- Confirm a clean reset succeeds with zero application migrations and no seed data.
+- Run frontend and backend quality checks after the repository changes.
+
+Phase 3 remains open until these commands have been run and their output reviewed.

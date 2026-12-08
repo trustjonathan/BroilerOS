@@ -39,6 +39,29 @@ Backend:
 
 Open the local URLs printed by the development servers.
 
+## Supabase database tooling
+
+The Supabase CLI is pinned to version 3.5.0 through the root npm scripts. The repository contains local project configuration only; no hosted Supabase project is linked, no application tables or RLS policies have been created, and no production database has been changed.
+
+From the repository root:
+
+    npm run supabase:version
+    npm run supabase:validate
+
+To run the local Supabase stack, install and start Docker Desktop first:
+
+    npm run db:start
+    npm run db:status
+    npm run db:reset
+
+The db:reset command is destructive to the local database only: it recreates the local database and replays committed migrations. Do not add a remote reset script. Read the Phase 3 workflow document before linking or changing any hosted project.
+
+Create a migration from the repository root:
+
+    npm run db:migration:new -- create_descriptive_change
+
+Review the generated SQL, then test it from a clean local database with npm run db:reset. Never edit a migration after it has been applied to a shared environment; add a corrective migration instead.
+
 ## Quality checks
 
 Frontend (repository root):
@@ -67,7 +90,9 @@ Backend (from `backend/`):
       src/routes/         health endpoint
       src/plugins/        safe API error handling
       tests/              unit and integration tests
-    supabase/             planned Supabase CLI project; not created yet
+    supabase/             Supabase CLI config and versioned SQL migrations
+      config.jsonc        shared, non-secret local Supabase configuration
+      migrations/         reviewed, ordered SQL migration history
     docs/                 architecture, security, product and implementation specifications
 
 ## Language support

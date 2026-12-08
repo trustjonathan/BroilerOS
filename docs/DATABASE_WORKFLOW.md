@@ -1659,3 +1659,23 @@ See [Farm and House Setup Specification](./FARM_SETUP_SPECIFICATION.md).
 - Permanent deletion and legally required data-retention/erasure workflows.
 - Future shared memberships, ownership transfer or house merging.
 - Any hard stocking-density/capacity rules, pending qualified poultry-domain validation.
+
+
+---
+
+## 13. Migration tooling and operational workflow
+
+The executable migration workflow is specified in the Phase 3 — Supabase CLI and Migration Workflow document. The following rules govern all future schema work:
+
+- Supabase CLI is pinned at the repository root; use the documented npm scripts rather than an unpinned global CLI.
+- The shared configuration is supabase/config.jsonc. It identifies the local project only and must not contain a hosted project reference, database password, access token, service-role key or other secret.
+- All application schema changes are committed as ordered SQL files in supabase/migrations/.
+- A migration is immutable after it has been applied to a shared environment. Correct mistakes with a new forward migration; do not rewrite shared history.
+- Before a migration is accepted, apply the full migration history to a clean local database and run database lint/tests.
+- The CLI migration history table is system-managed. Do not edit it manually; use migration repair only for a reviewed, documented recovery case.
+- Local reset is destructive to local data. Remote reset is not part of the normal workflow and must never be used against production.
+- Remote migration deployment requires an explicitly identified environment, a reviewed dry run, an approved backup/recovery plan, and a deliberate operator action.
+- Development/staging and production use separate Supabase projects and credentials. Do not store local link state or credentials in Git.
+- Do not create application tables, seed data, RLS policies or SQL tests until the corresponding domain and authorization design has been reviewed.
+
+At the current Phase 3 setup point, the repository has no application migration and no seed data. This is intentional; schema implementation begins in the later identity and farm-ownership phases.

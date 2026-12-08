@@ -8,3 +8,8 @@ coverage/
 !.env.example
 .DS_Store
 Thumbs.db
+
+
+# Supabase CLI machine-local state
+supabase/.temp/
+supabase/.branches/
