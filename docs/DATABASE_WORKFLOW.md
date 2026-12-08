@@ -1550,3 +1550,19 @@ The database foundation is ready for a controlled pilot only when:
 - No unresolved high-risk security blocker remains.
 
 **Core rule:** every database read and write must be attributable to a verified identity, authorized for the target resource, constrained by database integrity rules, and tested against attempts to cross user, farm or admin boundaries.
+
+## Adopted account lifecycle requirements — 2026-12-08
+
+The following account lifecycle policies are approved. They are requirements for the future Supabase Auth and PostgreSQL integration; no schema, trigger, RLS policy or Auth configuration is claimed to be implemented.
+
+- Farmers may self-register without an invitation.
+- Administrator accounts are invitation-only. A public registration request must never be able to set an administrator role. Trusted server-side invitation and role-granting workflows are required.
+- Email verification is mandatory before private farm functionality. Unverified users may access public information but cannot create farms or access private farm records.
+- Verification links expire after 24 hours. The configured Supabase Auth expiry and callback behavior must be verified.
+- Successful verification automatically establishes the persistent server-managed Fastify BFF session.
+- Password recovery uses email only; SMS is excluded. A successful password reset revokes existing sessions.
+- Changing an email address requires verification of the new address.
+- Email verification proves mailbox control, not user identity or farm ownership.
+
+The unverified-user restriction must be enforced by the backend and appropriate database authorization/RLS boundaries. Do not rely on frontend route visibility or client-supplied verification flags. Detailed request flow and acceptance tests are maintained in [Backend Folder Structure and Authentication-to-Database Request Flow](./BACKEND_STRUCTURE_AND_AUTH_FLOW.md).
+
