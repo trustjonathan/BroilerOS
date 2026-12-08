@@ -282,3 +282,49 @@ The product owner explicitly approved allowing each farmer account to operate mu
 - Resolve batch selection and record-to-batch associations; multi-farm support does not resolve those separate questions.
 
 No application code or SQL migration has been created for this decision.
+
+
+## Milestone 6 — Farmer onboarding and guided product tour specification
+
+**Status:** Product/UX specification documented; no code or migration implemented.
+
+### Scope documented
+
+Created `docs/ONBOARDING_AND_PRODUCT_TOUR.md` to define:
+
+- Welcome and English/Luganda language selection.
+- Farmer self-registration, mandatory email verification, sign-in and recovery handoff using the already approved authentication/session policy.
+- First-farm setup for the approved multi-farm, owner-only initial model.
+- A resumable, optional farm setup checklist and optional first-batch guidance.
+- A guided tour that navigates the farmer through every existing farmer-facing workspace route.
+- A full 17-step English guide script covering the dashboard, farm/houses/batches, records, money, knowledge, marketplace, inbox, profile, settings, data, privacy and saved guides.
+- Tour controls for start, pause, resume, skip, close and replay; route-aware anchors; responsive mobile behavior; accessibility; and progress persistence.
+- Contextual mini-guides for complex actions.
+- Proposed frontend component ownership, data/progress model, acceptance criteria and implementation gates.
+
+### Source-level reconciliation
+
+The script was mapped against the current farmer routes in `src/App.tsx`, `src/pages/WorkspacePages.tsx`, `src/pages/ProfilePages.tsx` and `src/components/PreviewDialog.tsx`. It deliberately distinguishes existing preview screens from features that are not yet implemented or whose domain rules remain unresolved.
+
+### Important constraints retained
+
+- No tour step forces a business-data mutation or creates sample farm activity.
+- A farm with no houses or no active batch must have a valid, helpful path if the final domain rules permit it.
+- The active farm selector is not an authorization boundary; server ownership checks remain mandatory.
+- Tour content must not promise real notifications, offline sync, buyer-message delivery, payment processing, published listings, account deletion or other functionality that is not live.
+- English copy is specified; Luganda wording requires fluent-speaker and farmer review.
+- Admin screens are excluded from the farmer tour.
+- No application source code, route, database schema or SQL migration was changed.
+
+### Remaining decisions before implementation
+
+- Confirm exact farm creation fields and the authoritative Uganda region/district source.
+- Confirm whether a farm may start with zero houses (recommended).
+- Decide whether house setup is part of onboarding or a later checklist action.
+- Decide farm archive/deletion and ownership transfer.
+- Confirm active-farm selector behavior on desktop/mobile and per-device persistence.
+- Confirm whether first-batch setup remains optional after onboarding (recommended).
+- Verify the production behavior of dashboard metrics, tasks, reminders, marketplace, inbox, CSV export, privacy controls and account deletion before finalizing the user-facing script.
+- Obtain reviewed Luganda translations.
+
+No onboarding/tour code or automated tests have been created. The document is a specification, not an implementation claim.
