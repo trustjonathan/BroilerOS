@@ -593,24 +593,24 @@ Authentication is the process of establishing the identity making a request. Aut
 7. Session is issued securely after the required checks.
 8. Audit/security event is recorded without storing credentials.
 
-The sign-in identifier and verification/recovery channel remain undecided. Do not assume email, SMS or phone OTP. SMS is explicitly out of scope.
+Supabase Auth email/password is selected as the initial sign-in method. Email verification and password-recovery policy remain to be finalized. Do not add SMS or phone OTP.
 
 ### 5.2 Sign-in
 
-1. Client sends credentials over HTTPS to the authentication endpoint/provider.
-2. Authentication layer validates credentials and rate limits abuse.
-3. Backend checks account status.
-4. Backend creates/rotates a secure session.
-5. Browser receives the session using the approved secure cookie/token design.
-6. API derives user identity from the verified session for every subsequent request.
-7. Farmer workspace snapshot is fetched only after identity is established and farm access is checked.
+1. PWA sends email/password over HTTPS to `POST /api/v1/auth/login`.
+2. Fastify validates input and rate-limits the request.
+3. Auth service calls Supabase Auth email/password and applies the approved account verification/status rules.
+4. Backend stores the returned Supabase session in a server-managed HttpOnly, Secure, SameSite cookie using the approved cookie storage adapter.
+5. Browser receives no access/refresh tokens in JSON; subsequent PWA requests send the cookie to Fastify.
+6. Fastify resolves and verifies the session, then derives identity from the verified Supabase user.
+7. Farmer workspace data is fetched only after farm/resource authorization succeeds.
 
 Never accept `userId`, `role`, `farmId` or `isAdmin` in the sign-in response as a client-editable source of authority.
 
 ### 5.3 Sign-out, expiry and revocation
 
-1. Revoke/invalidate the server session.
-2. Clear the browser's session cookie/token using the chosen mechanism.
+1. Sign out the current Supabase session using the approved local-session scope.
+2. Clear all session cookie chunks using matching cookie attributes.
 3. Clear private in-memory workspace state.
 4. Clear any user-scoped local/offline data according to the offline policy.
 5. Ensure another account on the same device cannot see the previous account's data.
@@ -1198,13 +1198,13 @@ Rules:
 
 ### 9.1 Selected data-access implementation
 
-**Decision:** use `@supabase/supabase-js` in the Fastify backend. Do not add an ORM or a second SQL query builder to the initial implementation.
+**Decision:** use `@supabase/supabase-js` in the Fastify backend. Do not add an ORM or a second SQL query builder to the initial implementation. The PWA uses the cookie-based BFF session described in [Backend Structure and Authentication-to-Database Request Flow](./BACKEND_STRUCTURE_AND_AUTH_FLOW.md); it never sends a Supabase access token directly.
 
 Request flow for ordinary farmer data:
 
-1. The PWA sends an HTTPS request to Fastify with the Supabase Auth access token in the Authorization bearer header.
-2. A Fastify authentication hook verifies the token with Supabase Auth (for example, `auth.getUser(token)`). Merely decoding the JWT is not sufficient.
-3. The hook creates or supplies a request-scoped Supabase client configured with the verified user's bearer token. Do not share a mutable Authorization header/client between concurrent users.
+1. The PWA sends an HTTPS request to Fastify with its HttpOnly session cookie and, for state-changing requests, the required CSRF token/header.
+2. A Fastify authentication hook resolves the cookie-backed session using the approved server-side Supabase session adapter. It verifies identity using a supported verified-claims/user method; it does not trust `getSession().user` alone.
+3. After session verification, the hook creates or supplies a request-scoped Supabase client configured with that user's verified access token. Do not share a mutable Authorization header/client between concurrent users.
 4. Route handler validates the request with its TypeBox/JSON Schema.
 5. Service derives the actor from the verified request identity, checks the requested operation and farm/resource permissions, then calls a domain repository.
 6. Repository performs typed Supabase queries using the request-scoped client. PostgreSQL RLS evaluates the signed-in identity using `auth.uid()`; database grants and constraints also apply.
