@@ -249,3 +249,36 @@ Findings:
 ### Next action
 
 Complete the contract/database reconciliation and resolve or explicitly defer the decisions required for the first farmer vertical slice. Do not scaffold feature endpoints or migrations directly from proposed API paths before those gates are satisfied.
+
+
+## Milestone 5 — Multi-farm ownership decision
+
+**Status:** Product decision approved; design documentation updated; not implemented.
+
+The product owner explicitly approved allowing each farmer account to operate multiple farms.
+
+### Approved requirements
+
+- One farmer account can own multiple farms.
+- Each farm has one owner in the initial release.
+- The owner selects one farm as the active workspace context.
+- Workspace reads and farm-scoped mutations are scoped to the selected farm.
+- The server verifies ownership on every request; client-supplied farm IDs are not authorization.
+- Farm-specific production, houses, batches, expenses, sales and listings remain isolated.
+- Shared access/collaboration by other user accounts is not approved and remains deferred.
+
+### Documentation updates
+
+- `docs/FRONTEND_API_CONTRACT.md`: records the decision, proposed farm list/create operations, active-farm context and required provider contract changes.
+- `docs/DATABASE_WORKFLOW.md`: records one-to-many user-to-farms ownership, owner-only initial RLS/access policy, farm scoping and data-model implications.
+
+### Remaining work before Phase 1 closes
+
+- Define exact farm creation fields and onboarding transaction.
+- Define farm archive/deletion and ownership-transfer behavior.
+- Decide whether a user can create a farm with no houses initially.
+- Extend the frontend provider contract with farm list/create/select operations and explicit farm-scoped command context.
+- Reconcile the logical schema and RLS policy tests with the approved owner-only model.
+- Resolve batch selection and record-to-batch associations; multi-farm support does not resolve those separate questions.
+
+No application code or SQL migration has been created for this decision.
