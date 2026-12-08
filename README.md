@@ -16,11 +16,12 @@ This is not connected to a backend. The farmer demo adapter shares illustrative 
 - i18next / react-i18next
 - vite-plugin-pwa
 
-This is a frontend-only application. Backend and database work remain out of scope until the farmer workflows and required data are agreed.
+The repository now contains the initial Fastify HTTP foundation under `backend/`. Authentication, Supabase access, database migrations and live farmer workflows are still pending their own implementation and verification gates.
 
 ## Requirements
 
-Node.js 20.19+ or 22.12+, and npm.
+- Node.js 22.23.5 (Volta pin) and npm.
+- The backend targets Node.js 22.x independently of the frontend toolchain.
 
 ## Run locally
 
@@ -31,7 +32,17 @@ Open the local URL printed by Vite.
 
 ## Quality checks
 
+Frontend (repository root):
+
     npm run typecheck
+    npm run build
+
+Backend:
+
+    cd backend
+    npm install
+    npm run typecheck
+    npm test
     npm run build
 
 ## Project structure
@@ -66,3 +77,13 @@ Farmer screens depend on `UserWorkspaceDataSource`, injected through `WorkspaceD
 - English and Luganda are first-class UI languages.
 - Build one useful farm problem at a time.
 - Do not treat placeholder screens as implemented farm functionality.
+
+
+## Backend status
+
+The initial Fastify process is in `backend/`. Its `GET /health` endpoint
+reports process health only. No authentication, session cookies, Supabase
+connection, database schema, RLS policies or production business operations
+are implemented yet. See [Backend Foundation](./docs/BACKEND_FOUNDATION.md)
+and the [Implementation Map](./docs/IMPLEMENTATION_MAP.md) for the gated
+sequence and verification requirements.

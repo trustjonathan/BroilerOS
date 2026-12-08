@@ -424,3 +424,50 @@ No application code, route, database schema or SQL migration was changed. Archiv
 Updated the farm/house specification, onboarding tour specification, database workflow, API contract and implementation map to record these decisions. No source code, routes, database schema or migrations were changed.
 
 Remaining separate decisions: account-wide multi-farm dashboard; legal permanent-erasure process; future shared memberships/ownership transfer/house merging; and any stocking-density hard limits pending qualified poultry-domain validation.
+
+
+## Milestone 9 — Initial Fastify backend foundation
+
+**Status:** Source files committed to `gpt-branch`; automated execution verification is pending.
+
+### Delivered in this slice
+
+- Added an isolated `backend/` TypeScript package using Fastify 5, TypeBox and the Fastify TypeBox provider.
+- Added strict Node.js ESM TypeScript configuration targeting Node.js 22.
+- Added explicit runtime environment parsing for `NODE_ENV`, `HOST`, `PORT` and `LOG_LEVEL`; invalid values fail startup.
+- Separated Fastify application construction (`src/app.ts`) from the process entry point (`src/server.ts`).
+- Added a minimal `GET /health` route with a TypeBox response schema.
+- Added a safe error envelope with request correlation; internal 5xx details are logged but not returned.
+- Added graceful shutdown handling for SIGINT and SIGTERM.
+- Added unit tests for environment validation and integration tests for health/404 behavior.
+- Updated the root README to distinguish the existing frontend from the newly scaffolded backend.
+
+### Code review
+
+- Confirmed the backend is isolated from the root Vite package and does not import browser code.
+- Confirmed no Supabase credentials, cookies, auth routes, database access or business assumptions were introduced prematurely.
+- Confirmed the health route does not imply database/dependency readiness.
+- Confirmed error responses do not expose arbitrary exception messages or stack traces.
+- Confirmed tests use Fastify's in-process injection rather than opening a network port.
+
+### Verification limitation
+
+The current execution environment cannot resolve GitHub/npm network hosts, so the repository could not be cloned and backend dependencies could not be installed here. The source and tests are committed, but **typecheck, tests and build are not yet claimed as passed**. The backend lockfile must be generated from a successful install and committed before this phase is marked verified.
+
+### Required local verification before Phase 3
+
+From the repository root, on `gpt-branch`:
+
+```powershell
+cd backend
+npm install
+npm run typecheck
+npm test
+npm run build
+cd ..
+npm run typecheck
+npm run build
+```
+
+Record the actual outputs and fix failures before starting Supabase CLI setup. Do not proceed to auth or database feature work until this foundation gate passes.
+
