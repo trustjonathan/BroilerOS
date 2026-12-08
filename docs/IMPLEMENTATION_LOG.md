@@ -193,3 +193,59 @@ Review and approve the remaining account lifecycle, farm ownership/membership an
 
 No registration endpoint, invitation workflow, email template, Supabase Auth setting, verification callback, session cookie, password recovery endpoint, email-change flow, database policy or automated test has been created or configured as part of this documentation update. The 24-hour link expiry and automatic session establishment must be verified against the actual Supabase configuration and selected Fastify cookie/session adapter before release.
 
+
+
+## Milestone 4 — Frontend-to-backend API contract audit
+
+**Status:** Draft contract documented; implementation has not started.
+
+### Verified repository and baseline evidence
+
+- Work is taking place on the dedicated `gpt-branch`; the working tree was clean at the time of the baseline checks.
+- Node.js: `v22.23.5`; npm: `10.9.9`.
+- `npm run typecheck` — passed with no reported errors.
+- `npm run build` — passed. Vite emitted a non-blocking warning that the main minified JavaScript chunk is larger than 500 kB (reported output: 534.39 kB).
+- Build generated the PWA service worker successfully.
+- No application source code was changed during the baseline or contract audit.
+
+### Source audit
+
+Reviewed:
+- `src/data/workspace.ts`
+- `src/data/WorkspaceDataProvider.tsx`
+- `src/data/admin.ts`
+- `src/data/AdminDataProvider.tsx`
+- `src/App.tsx`
+- `src/main.tsx`
+- `package.json`
+- `README.md`
+- `vite.config.ts`
+
+Findings:
+- Farmer and admin screens have separate injectable data-source contracts and demo adapters.
+- Farmer workspace data is currently returned as a combined snapshot; public marketplace/knowledge data must not inherit private-farm access accidentally.
+- There is no explicit farm-creation method in the current farmer data-source contract.
+- Several farmer mutations omit a farm identifier; active-farm context and ownership/membership rules need an explicit decision.
+- The demo selects the first active batch for some record/sale mutations; production must not copy that assumption without an approved rule.
+- Admin role names exist in frontend types, but a server-side permission matrix is not defined.
+- Admin support-access request and actual support access must remain separate capabilities.
+- The current admin route is not protected by production authentication/authorization.
+- The existing README correctly describes the app as frontend-only.
+
+### Documentation created
+
+- `docs/FRONTEND_API_CONTRACT.md` maps every existing farmer/admin data-source method to proposed API operations and records authentication, authorization, data-integrity requirements, integration strategy, security acceptance criteria and unresolved product decisions.
+
+### Outstanding Phase 1 gates
+
+- Reconcile the proposed API contract with the final database model and migration plan.
+- Decide farm onboarding and active-farm behavior.
+- Approve owner-only versus shared-farm membership rules.
+- Define public marketplace browse and buyer/enquiry access semantics.
+- Define batch selection and authoritative flock/financial mutation rules.
+- Approve admin role permissions and the separate support-access workflow.
+- Define offline retry/idempotency and synchronization semantics before implementing retry behavior.
+
+### Next action
+
+Complete the contract/database reconciliation and resolve or explicitly defer the decisions required for the first farmer vertical slice. Do not scaffold feature endpoints or migrations directly from proposed API paths before those gates are satisfied.
