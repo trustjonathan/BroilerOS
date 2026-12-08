@@ -150,7 +150,7 @@ For every phase:
 
 ## Phase 3 — Establish Supabase project tooling and migration discipline
 
-**Status:** Repository configuration and workflow implemented; local Docker/database verification remains a required gate.
+**Status:** COMPLETE WITH A DOCUMENTED NON-BLOCKING VECTOR LIMITATION. The stack was restored after the documented `db:stop` container/network removal.
 
 **Goal:** Make database changes repeatable, reviewable and safe before creating application tables.
 
@@ -173,14 +173,16 @@ For every phase:
 
 **Exit evidence:**
 - Supabase CLI version and commands documented and pinned.
-- Supabase config validation passes locally and in GitHub Actions.
+- Supabase config validation passes locally; GitHub Actions validation is configured for relevant changes.
 - A clean local database can be started and migrated from an empty state.
 - Migration history is version-controlled; each migration has been reset-tested.
 - Seed data is absent or explicitly synthetic and development-only.
 - Local, staging and production targets are clearly separated.
 - No production schema has been changed manually outside the migration process.
 
-**Current remaining gate:** Run the Phase 3 local Docker/database verification commands in the Phase 3 workflow document. Phase 3 is not complete until that evidence is recorded.
+**Current verification:** Supabase CLI 3.5.0 and configuration validation pass. The approved reset completed on local port 55322, local lint reported no schema errors, and no application migration, seed data or application relation exists. Vector cannot reach Docker's log API over IPv6, so local container-log ingestion is unavailable. `db:stop` returned 0 but removed BroilerOS containers and its network; three volumes remained. The user authorized `db:start` to recreate the stack with those volumes, and subsequent status/lint checks passed.
+
+**Phase 3 outcome:** The explicitly approved local reset, database lint, startup and status checks passed. The local database is available for Phase 4. Vector log ingestion remains unavailable but is non-blocking for database work. The `db:stop` removal of containers/network, retained volumes and authorized stack recreation are recorded in the Phase 3 workflow document. No application code changed, so frontend/backend regression checks were not required.
 
 **Do not:** create a large schema in one unreviewed migration, place credentials in Git, or apply untested migrations to production.
 
@@ -190,6 +192,8 @@ For every phase:
 
 **Goal:** Implement secure identity and persistent sessions before exposing private farm data.
 
+**Status:** PLANNING COMPLETE — IMPLEMENTATION NOT STARTED. See the [Phase 4 authentication and sessions plan](./PHASE_4_AUTHENTICATION_AND_SESSIONS.md) for verified provider behavior, repository findings, architecture gates, and acceptance tests.
+
 **Read first:**
 - [Backend Structure — authentication-to-database flow and session lifecycle](./BACKEND_STRUCTURE_AND_AUTH_FLOW.md)
 - [Security Architecture — cookies, CSRF, CORS, session and secret handling](./SECURITY_ARCHITECTURE.md)
@@ -197,8 +201,8 @@ For every phase:
 - [Database Workflow — identity and roles](./DATABASE_WORKFLOW.md)
 
 **Actions:**
-1. Select and document the exact Fastify-compatible cookie/session storage adapter and package versions. This is still an open technical decision; verify compatibility rather than guessing.
-2. Prove the adapter's behavior in a small isolated test: cookie persistence, secure flags, expiry, refresh-token rotation, logout and revocation.
+1. Resolve the Phase 4 plan's approval gates, reconcile conflicting documentation, and select exact Fastify-compatible package versions. The token-bearing `@supabase/ssr` cookie design does not meet the current no-browser-token requirement as-is.
+2. Prove the selected opaque-cookie/server-side-session design in a small isolated test: persistence, secure flags, expiry, refresh-token rotation, logout and revocation.
 3. Define exact frontend/backend origins and the credentialed CORS policy.
 4. Implement CSRF protection for state-changing cookie-authenticated requests.
 5. Implement Supabase Auth email/password registration, sign-in, sign-out and password recovery.

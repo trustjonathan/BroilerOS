@@ -1,5 +1,27 @@
 {
   "$schema": "https://supabase.com/schemas/config/v1.json",
   // Local CLI project identifier. This is not a hosted Supabase project ref.
-  "project_id": "broileros-local"
+  "project_id": "broileros-local",
+  // Keep the BroilerOS local stack separate from other local Supabase projects.
+  "api": {
+    "port": 55321
+  },
+  "db": {
+    "port": 55322,
+    "shadow_port": 55320,
+    "pooler": {
+      "port": 55329
+    }
+  },
+  "studio": {
+    "port": 55323
+  },
+  "local_smtp": {
+    "port": 55324,
+    "smtp_port": 55325,
+    "pop3_port": 55326
+  },
+  "analytics": {
+    "port": 55327
+  }
 }

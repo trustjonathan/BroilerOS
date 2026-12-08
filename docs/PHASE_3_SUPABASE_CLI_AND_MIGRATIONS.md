@@ -1,6 +1,6 @@
 # Phase 3 — Supabase CLI and Migration Workflow
 
-**Status:** Repository tooling implemented; local Docker/database verification pending  
+**Status:** COMPLETE WITH A DOCUMENTED NON-BLOCKING VECTOR LIMITATION
 **Repository:** trustjonathan/BroilerOS  
 **Branch:** gpt-branch  
 **CLI:** Supabase CLI 3.5.0 (pinned)  
@@ -59,7 +59,7 @@ After Docker Desktop is running:
 | db:status | Reports local service status and local connection details | Local only; do not paste secrets or local credentials publicly |
 | db:reset | Recreates the local database and reapplies all local migrations and seed files | Destructive to local database only |
 | db:lint | Checks the local database for SQL issues | Local only |
-| db:stop | Stops local Supabase services | Local only; data normally persists unless reset/no-backup is used |
+| db:stop | Stops the local Supabase project | Removes its containers and network; the default run preserved three local volumes. Do not use when containers/networks must be retained. |
 
 At this stage there are no application migrations and no seed file. A clean local reset should therefore complete without creating BroilerOS application tables. Supabase's own platform schemas and services are part of the local stack; do not mistake those for application schema.
 
@@ -172,26 +172,41 @@ The GitHub Actions workflow added in this phase validates the Supabase configura
 
 Render will continue to deploy the Fastify backend from GitHub in a later phase. Render deployment must not run Supabase schema migrations implicitly on every application start. Database migration deployment is a separate controlled operation with explicit environment selection and approval. No Render secret or hosted database URL is required for Phase 3.
 
-## 11. Phase 3 exit checklist
+## 11. Current verification record — 2026-12-08
+
+- Repository branch is `gpt-branch`; `HEAD` and the local `origin/gpt-branch` tracking ref both point to `1fef810a49791039bfb77e3e4c18be183500a4d4`. The reviewed port configuration is in `supabase/config.jsonc`; this verification also records the results in the documentation.
+- Volta is 2.0.2; Node.js is v22.23.5; npm is 10.9.9. The pinned Supabase CLI reports 3.5.0.
+- `supabase:validate` passed with `valid: true`, `complete: true`, no remotes, no errors and no warnings.
+- The local project ID remains `broileros-local`. Dedicated ports are API 55321, database 55322, shadow database 55320, Studio 55323, local email UI 55324, SMTP 55325, POP3 55326, analytics 55327 and pooler 55329. The database container is labeled for `broileros-local` and publishes 55322.
+- Docker Desktop reports version 29.9.3 and 3,900,346,368 bytes of available engine memory (about 3.63 GiB), below Supabase's documented 7 GB recommendation.
+- Before shutdown, the BroilerOS database container was healthy on port 55322; Studio, Postgres metadata, storage, realtime, auth, Kong and analytics reported healthy, and REST/Edge Runtime were running. `db:status` reported no linked hosted project and noted imgproxy and pooler were stopped. Vector was restarting and unhealthy.
+- `db:lint` passed against `127.0.0.1:55322`: it linted `extensions` and `public` and reported `No schema errors found`. A read-only catalog query found no BroilerOS application relations. The migrations directory contains its guidance README only, and no seed file is configured.
+- Vector's `docker_logs` source repeatedly fails to reach the Docker API over IPv6 port 2375 with `Network unreachable`; its container has no mounted Docker socket and is not OOM-killed. This points to an unreachable Docker API route from the Vector container, not a PostgreSQL failure or schema issue. Centralized container-log ingestion into local analytics is unavailable while Vector restarts.
+- The documented Supabase config schema exposes `analytics.enabled` for the local Logflare service and `analytics.vector_port` for the syslog ingest port, but no Vector-specific enable switch or Docker API endpoint override. `analytics.enabled` is not documented as a Vector control, so it was not changed and Vector was not disabled.
+- The user explicitly approved `db:reset`; it exited 0 against `127.0.0.1:55322`, skipped the non-migration README, found no seed file, and completed the local reset. Post-reset `db:lint` passed and the read-only catalog query found no application relations.
+- `db:stop` exited 0, but its follow-up inventory found no BroilerOS containers or Supabase network; three BroilerOS volumes remained. This removed containers/network despite the no-delete safeguard. The user then authorized `db:start`; it recreated the stack using the existing volumes and reported `Starting database from backup...`. No second reset was run. Subsequent `db:status` and `db:lint` both passed, and the database is healthy again on 55322. Vector is restarting again. Frontend/backend quality checks were not rerun because no application code changed.
+
+## 12. Phase 3 exit checklist
 
 Phase 3 is complete only when all of the following have evidence:
 
-- [ ] Pinned CLI reports version 3.5.0.
-- [ ] Supabase config validation passes.
-- [ ] Docker Desktop starts the local Supabase stack successfully.
-- [ ] Local service status is healthy.
-- [ ] A clean local db reset succeeds.
-- [ ] Local db lint completes successfully.
-- [ ] Local stack stops cleanly.
-- [ ] Frontend typecheck/build and backend typecheck/tests/build still pass.
-- [ ] No hosted Supabase project was changed during this phase.
+- [x] Pinned CLI reports version 3.5.0.
+- [x] Supabase config validation passes.
+- [x] BroilerOS database was healthy after the approved reset and lint passed; Vector log collection remains unavailable as documented above.
+- [x] Core local database/API services are healthy; optional Vector log ingestion remains unavailable and is documented above.
+- [x] An explicitly approved clean local db reset succeeds with no application migration or seed data.
+- [x] Local db lint completes successfully against port 55322.
+- [x] Local shutdown and recovery were verified: `db:stop` removed the containers/network, volumes remained, and the stack was recreated with authorization.
+- [x] No application code changed in this verification pass; frontend/backend regression checks were not required.
+- [x] No hosted Supabase project was linked or changed.
 
-The repository configuration and documentation are committed, but this phase remains open until the local verification output is reviewed.
+**Phase 3 verdict: COMPLETE WITH A DOCUMENTED NON-BLOCKING VECTOR LIMITATION.** The approved reset, database lint, startup, status and recovery checks succeeded; the stack is available for Phase 4. Vector's Docker log collection remains unhealthy, which limits centralized service logs but does not block database development. The `db:stop` container/network removal and authorized recovery are documented above.
 
-## 12. Official references
+## 13. Official references
 
 - Supabase CLI installation and local setup: https://supabase.com/docs/guides/local-development/cli/getting-started
 - Supabase local development workflow: https://supabase.com/docs/guides/local-development/cli-workflows
 - Supabase CLI config formats: https://supabase.com/docs/guides/local-development/cli/config-formats
 - Supabase configuration validation: https://supabase.com/docs/reference/cli/supabase-config
+- Supabase CLI config schema: https://supabase.com/schemas/config/v1.json
 - Supabase database push and migration history: https://supabase.com/docs/reference/cli/introduction

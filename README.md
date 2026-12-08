@@ -56,6 +56,8 @@ To run the local Supabase stack, install and start Docker Desktop first:
 
 The db:reset command is destructive to the local database only: it recreates the local database and replays committed migrations. Do not add a remote reset script. Read [Phase 3 — Supabase CLI and Migration Workflow](./docs/PHASE_3_SUPABASE_CLI_AND_MIGRATIONS.md) before linking or changing any hosted project.
 
+Phase 3 database verification is complete. The explicitly approved reset, startup, status and `npm run db:lint` passed against BroilerOS PostgreSQL on port 55322. Vector cannot reach Docker's log API over IPv6, so centralized local container-log ingestion remains unavailable; this does not block Phase 4 database work. `db:stop` removed the BroilerOS containers and network, while the volumes remained; the stack was subsequently recreated with authorization. Future local resets require explicit approval.
+
 Create a migration from the repository root:
 
     npm run db:migration:new -- create_descriptive_change

@@ -513,7 +513,7 @@ Use Node `22.23.5`, then run backend typecheck, tests and build again. Re-run th
 
 ## Phase 3 — Supabase CLI and migration tooling foundation
 
-**Status:** Repository implementation committed; local Docker/database verification is pending.
+**Status:** COMPLETE WITH A DOCUMENTED NON-BLOCKING VECTOR LIMITATION.
 
 ### Implemented
 
@@ -533,12 +533,32 @@ Use Node `22.23.5`, then run backend typecheck, tests and build again. Re-run th
 - No production migration deployment or automatic remote push was configured.
 - Database TypeScript generation output location remains deferred until the first schema exists.
 
-### Required local verification
+### Verification update — 2026-12-08
 
-- Confirm Node.js 22.23.5 through Volta.
-- Run npm run supabase:version and npm run supabase:validate.
-- With Docker Desktop running, run npm run db:start, npm run db:status, npm run db:reset, npm run db:lint, and npm run db:stop.
-- Confirm a clean reset succeeds with zero application migrations and no seed data.
-- Run frontend and backend quality checks after the repository changes.
+- Verified on `gpt-branch` at `1fef810a49791039bfb77e3e4c18be183500a4d4`; `HEAD` matches the local `origin/gpt-branch` tracking ref. The reviewed local port assignments are in `supabase/config.jsonc`; this verification also updates the relevant documentation.
+- Volta 2.0.2, Node.js v22.23.5, npm 10.9.9 and Supabase CLI 3.5.0 were verified. `npm run supabase:validate` passed with no remotes, errors or warnings.
+- Before shutdown, the BroilerOS database container was healthy and published local port 55322. Local `db:status` succeeded with no linked project. `db:lint` targeted `127.0.0.1:55322` and reported no schema errors.
+- The explicitly approved local reset succeeded. The migration directory contains only its README; no seed file or BroilerOS application relation exists.
+- Vector restarted repeatedly (38 restarts observed; not OOM-killed). Its Docker log source cannot reach the Docker API over IPv6 port 2375 (`Network unreachable`); centralized container-log ingestion is unavailable. No supported Vector-specific enable/endpoint option was found in the documented Supabase config schema, so no attempt was made to disable or reconfigure it.
+- Docker Desktop is version 29.9.3 with about 3.63 GiB engine memory, below Supabase's documented 7 GB recommendation. Frontend/backend quality checks were not rerun because no application files were changed.
+- `db:stop` exited 0 but follow-up inspection found no BroilerOS containers or Supabase network; three volumes remained. This was contrary to the no-delete safeguard. The user authorized `db:start` to recreate the stack using those volumes. The recreated database is healthy, and follow-up `db:status`/`db:lint` passed; Vector is restarting again. No second reset was run.
 
-Phase 3 remains open until these commands have been run and their output reviewed.
+### Verification outcome
+
+- The pinned CLI/version and configuration checks passed; `db:status` and post-reset `db:lint` targeted the local BroilerOS database.
+- The approved reset applied no application migrations and introduced no seed data.
+- The stack is currently available after its user-authorized recreation. Do not run `db:stop` again while the no-delete safeguard applies.
+- Frontend/backend quality checks were not rerun because no application code changed; these checks were not required for this documentation/configuration-only pass.
+
+**Phase 3 verdict: COMPLETE WITH A DOCUMENTED NON-BLOCKING VECTOR LIMITATION.** The approved reset and database checks passed, and the stack was restored with authorization after `db:stop` removed its containers/network; the volumes were retained. Vector log collection remains unhealthy but does not block Phase 4 database work.
+
+## Phase 4 planning — authentication and sessions
+
+**Status: PLANNING COMPLETE — IMPLEMENTATION NOT STARTED.**
+
+- Added [Phase 4 — Authentication and Sessions](./PHASE_4_AUTHENTICATION_AND_SESSIONS.md), based on the current BroilerOS source tree and official Supabase/Fastify documentation.
+- Confirmed the repository currently has a health-only Fastify 5 backend and demo-only React 19 frontend; no auth routes, Supabase JS dependency, cookie/session/CORS/CSRF/rate-limit plugins, auth configuration, or application migrations exist.
+- Documented that Supabase Auth owns password hashing, that session timeout settings are checked on refresh and require a Pro-or-higher hosted plan, that refresh tokens rotate, and that Supabase's default SSR cookie approach stores provider tokens in cookies and does not satisfy the current strict no-browser-token requirement as-is.
+- Recommended resolving the opaque-cookie/server-side session-store design, origins, reset semantics, admin MFA/permissions, and device-management scope before implementation.
+- Identified stale policy statements and application-side Argon2id recommendations in older security/database documents for reconciliation before coding. The Phase 3 closure record and Supabase configuration were not changed for this planning task.
+- No application code, dependencies, migrations, Supabase configuration, Docker state, or database state were changed. No auth behavior has been implemented or verified in this repository.

@@ -1679,3 +1679,7 @@ The executable migration workflow is specified in [Phase 3 — Supabase CLI and 
 - Do not create application tables, seed data, RLS policies or SQL tests until the corresponding domain and authorization design has been reviewed.
 
 At the current Phase 3 setup point, the repository has no application migration and no seed data. This is intentional; schema implementation begins in the later identity and farm-ownership phases.
+
+### Current local verification — 2026-12-08
+
+The local Supabase project is `broileros-local`, with its database on port 55322 and API on 55321. Configuration validation passes; an explicitly approved local reset completed, and `db:lint` connected to `127.0.0.1:55322` with no schema errors. No application migration, seed file or application relation was added. Vector's Docker log source repeatedly failed to reach the Docker API over IPv6 port 2375 (`Network unreachable`); centralized local container-log ingestion is unavailable, but this does not block PostgreSQL or migration work. `db:stop` returned success but removed BroilerOS containers and its network; the three volumes remained. The stack was recreated with authorization using those volumes; subsequent startup, status and lint checks passed. Future local resets remain destructive and require explicit user approval.
