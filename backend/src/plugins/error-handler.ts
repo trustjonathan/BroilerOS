@@ -21,24 +21,40 @@ function toSafeErrorResponse(
   const code =
     statusCode === 400
       ? "VALIDATION_ERROR"
-      : statusCode === 404
-        ? "NOT_FOUND"
-        : statusCode === 413
-          ? "PAYLOAD_TOO_LARGE"
-          : statusCode === 429
-            ? "RATE_LIMITED"
-            : "INTERNAL_ERROR";
+      : statusCode === 401
+        ? "UNAUTHENTICATED"
+        : statusCode === 403
+          ? "FORBIDDEN"
+          : statusCode === 404
+            ? "NOT_FOUND"
+            : statusCode === 409
+              ? "CONFLICT"
+              : statusCode === 413
+                ? "PAYLOAD_TOO_LARGE"
+                : statusCode === 429
+                  ? "RATE_LIMITED"
+                  : statusCode < 500
+                    ? "REQUEST_ERROR"
+                    : "INTERNAL_ERROR";
 
   const message =
     statusCode === 400
       ? "The request is invalid."
-      : statusCode === 404
-        ? "The requested resource was not found."
-        : statusCode === 413
-          ? "The request payload is too large."
-          : statusCode === 429
-            ? "Too many requests. Try again later."
-            : "An unexpected error occurred.";
+      : statusCode === 401
+        ? "Authentication is required."
+        : statusCode === 403
+          ? "You are not allowed to perform this action."
+          : statusCode === 404
+            ? "The requested resource was not found."
+            : statusCode === 409
+              ? "The request conflicts with the current resource state."
+              : statusCode === 413
+                ? "The request payload is too large."
+                : statusCode === 429
+                  ? "Too many requests. Try again later."
+                  : statusCode < 500
+                    ? "The request could not be completed."
+                    : "An unexpected error occurred.";
 
   return {
     statusCode,

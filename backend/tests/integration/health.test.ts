@@ -27,14 +27,14 @@ test("unknown routes return a safe, request-correlated error", async (t) => {
     method: "GET",
     url: "/not-a-real-route",
   });
+  const body = response.json();
 
   assert.equal(response.statusCode, 404);
-  assert.deepEqual(response.json(), {
-    error: {
-      code: "NOT_FOUND",
-      message: "The requested resource was not found.",
-      requestId: response.json().error.requestId,
-    },
-  });
-  assert.ok(response.json().error.requestId.length > 0);
+  assert.equal(body.error.code, "NOT_FOUND");
+  assert.equal(
+    body.error.message,
+    "The requested resource was not found.",
+  );
+  assert.equal(body.error.requestId, response.headers["x-request-id"]);
+  assert.ok(body.error.requestId.length > 0);
 });

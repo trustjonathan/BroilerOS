@@ -6,7 +6,7 @@ implemented.
 
 ## Requirements
 
-- Node.js 22.x (the repository currently pins Node.js 22.23.5).
+- Node.js 22.23.5 (matches the repository's current Volta pin).
 - npm.
 
 ## Install and run
@@ -16,12 +16,14 @@ From the repository root:
 ```powershell
 cd backend
 npm install
+Copy-Item .env.example .env
 npm run dev
 ```
 
-The development server listens on `http://127.0.0.1:3001` by default.
-Override values with environment variables or copy `.env.example` to
-`.env`. Do not commit real credentials.
+With the sample environment file, the development server listens at
+`http://127.0.0.1:3001`. Node loads the optional `.env` file through its
+built-in environment-file support. Render supplies its own environment
+variables; do not commit real credentials.
 
 ## Commands
 
@@ -36,6 +38,8 @@ npm start
 
 - `GET /health` — process-level health only. It does not claim that Supabase,
   authentication, email, storage or any other external dependency is ready.
+- Every response includes a server-generated `x-request-id` for support and
+  log correlation.
 
 ## Current limitations
 

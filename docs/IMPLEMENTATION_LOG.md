@@ -471,3 +471,13 @@ npm run build
 
 Record the actual outputs and fix failures before starting Supabase CLI setup. Do not proceed to auth or database feature work until this foundation gate passes.
 
+
+
+### Code review follow-up — request correlation and local environment loading
+
+A post-commit review identified two gaps before the foundation can pass its verification gate:
+
+- Fastify's incoming request-ID header was not sufficient evidence that the ID would be returned to clients. The application now generates IDs server-side and explicitly returns them as `x-request-id`; tests compare the response body ID with that header.
+- The development scripts now use Node 22's built-in optional environment-file loading, so the documented `.env.example` copy step actually works without adding a dotenv dependency.
+
+The error handler also now gives safe, specific codes/messages for common 401, 403 and 409 responses. These changes are a review correction, not evidence that tests have run.

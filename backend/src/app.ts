@@ -16,7 +16,13 @@ export interface BuildAppOptions {
 export function buildApp(options: BuildAppOptions = {}) {
   const app = Fastify({
     logger: options.logger ?? true,
-    requestIdHeader: "x-request-id",
+  });
+
+  // Generate the request ID on the server. Do not trust an arbitrary
+  // client-supplied correlation header as the ID used in logs.
+  app.addHook("onSend", async (request, reply, payload) => {
+    reply.header("x-request-id", request.id);
+    return payload;
   });
 
   registerErrorHandler(app);
