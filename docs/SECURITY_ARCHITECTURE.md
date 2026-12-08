@@ -15,7 +15,8 @@
 ### Selected deployment and identity baseline
 
 - Supabase Auth email/password is the initial sign-in method. Configure password strength, email verification decision, recovery flow, rate limits and session lifecycle before launch.
-- The backend will run on Render and deploy from the BroilerOS GitHub repository. Use HTTPS, protected deployment branches, reviewed changes, health checks and a rollback procedure.
+- The backend will use TypeScript on Node.js with Fastify and run on Render, deploying from the BroilerOS GitHub repository. Use HTTPS, protected deployment branches, reviewed changes, health checks and a rollback procedure.
+- Validate every request at runtime with Fastify route schemas (JSON Schema/TypeBox); TypeScript compile-time types are not a security boundary. Never accept user-supplied schemas for compilation.
 - Store Supabase secret/service-role keys, database credentials and all other secrets only in Render's protected environment configuration or an approved secret manager. Never commit secrets or put them in frontend-exposed `VITE_*` variables.
 - The backend must verify Supabase access tokens and enforce application permissions. RLS remains an independent database boundary.
 - Notification event eligibility, recipient authorization, content selection, deduplication and delivery initiation must be decided server-side. Browser code is not an authority for sending notifications or selecting recipients. Delivery channels are not yet approved; SMS is excluded from the initial scope.
@@ -668,7 +669,7 @@ Security work must be implemented before or alongside the feature it protects.
 
 | Order | Security work | Dependency / reason | Exit evidence |
 | --- | --- | --- | --- |
-| 1 | Approve backend stack, database and deployment model | Concrete controls depend on actual framework/database capabilities | ADRs recorded; no assumed vendor |
+| 1 | Confirm backend stack, database and deployment model | Concrete controls depend on actual framework/database capabilities | TypeScript/Node.js/Fastify, Supabase and Render decisions documented |
 | 2 | Secrets and environment separation | Prevent credentials entering source/client builds | Secret inventory and environment checks |
 | 3 | Database roles, migrations and safe data-access layer | Establish least privilege and parameterized query rules before domain writes | Migration/app/backup identities tested; query review |
 | 4 | Authentication and session lifecycle | Identity is required before private data exists | Login, recovery, expiry, revocation and abuse tests |
