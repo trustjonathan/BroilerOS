@@ -124,6 +124,33 @@ This document is updated as implementation decisions and code change.
 - No API, authentication, authorization, authoritative farm calculations, payment processing, listing publication, or buyer messaging is implemented.
 - Knowledge stays empty until verified guide data is supplied; saved guides therefore have no seeded content.
 
-## Next milestone
+## Milestone 3 — Backend architecture and security planning
 
-Validate the farmer domain fields and workflows with farmers before selecting a backend or defining permanent storage. When that work is approved, implement an API adapter behind `UserWorkspaceDataSource` and keep authentication, authorization, and server-side validation as separate requirements.
+**Status:** Architecture decisions documented; backend implementation has not started.
+
+### Decisions recorded
+
+- Supabase managed PostgreSQL and Supabase Auth email/password.
+- TypeScript + Node.js + Fastify backend, deployed to Render from GitHub.
+- `@supabase/supabase-js` as the backend data-access client; Supabase CLI SQL migrations under `supabase/migrations/`.
+- Fastify is the only application API used by the PWA. React screens continue to use the existing farmer/admin data-provider boundaries.
+- Backend is planned as a modular monolith under a new `backend/` directory; existing frontend remains in root `src/`.
+- Authentication uses a server-managed cookie-based BFF pattern. The browser does not receive Supabase access/refresh tokens. Cookie storage, refresh-token rotation, CSRF and exact-origin CORS require implementation tests before production.
+- Normal data requests use a request-scoped Supabase client carrying the verified user's access token. PostgreSQL grants and RLS enforce database-level access. Privileged service-role operations remain isolated and exceptional.
+- Multi-row atomic workflows use reviewed PostgreSQL functions/RPC or another explicit transaction boundary.
+
+### Documentation
+
+- `docs/BACKEND_ROADMAP.md` — backend scope and implementation sequence.
+- `docs/SECURITY_ARCHITECTURE.md` — trust boundaries, session and database security.
+- `docs/DATABASE_WORKFLOW.md` — logical data requirements, RLS and migration workflow.
+- `docs/BACKEND_STRUCTURE_AND_AUTH_FLOW.md` — proposed directory tree, file responsibilities, exact authentication-to-database request path, API organization and test matrix.
+- `docs/ARCHITECTURE.md` — current frontend shape and selected future system boundary.
+
+### Still not implemented
+
+No backend package, Fastify server, Supabase project/schema, authentication cookie, API route, database migration or production RLS policy has been created/applied. The documents are blueprints, not implementation evidence.
+
+### Next milestone
+
+Review and approve the remaining account lifecycle, farm ownership/membership and admin permission decisions. Then scaffold the backend foundation and local Supabase CLI workflow, test authentication/session handling and RLS, and implement one end-to-end farmer vertical slice behind the existing `UserWorkspaceDataSource` contract.
