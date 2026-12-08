@@ -224,7 +224,7 @@ For every phase:
 
 **Actions:**
 1. Finalise the minimum identity/profile and farm membership model.
-2. Decide farm ownership and membership rules explicitly; this remains a product/data-model decision, not something to infer from the UI.
+2. Implement the approved one-user-to-many-farms ownership model; keep each farm owner-only initially. Shared farm membership remains deferred.
 3. Define trusted application roles and permissions separately from editable user metadata.
 4. Create reviewed migrations for identity/profile references, farms, houses and required membership relationships.
 5. Add foreign keys, uniqueness rules, check constraints and indexes based on actual access patterns.
