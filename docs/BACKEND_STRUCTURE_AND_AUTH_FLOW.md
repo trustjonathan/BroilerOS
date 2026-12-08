@@ -297,6 +297,44 @@ The API must use a cookie-backed Supabase session storage adapter that correctly
 
 **Why HttpOnly is appropriate here:** the PWA is not a Supabase client and does not need to read access or refresh tokens. It only calls the Fastify API. Therefore the server can own session refresh and forward the user's access token to Supabase without exposing tokens to browser JavaScript. This is a BFF design, not the usual browser-direct Supabase client pattern.
 
+### 3.1.1 Adopted persistent farmer session lifetime policy
+
+**Decision status:** Adopted product policy; implementation and verification are still pending.
+
+BroilerOS is designed for farmers who may use the app intermittently and should not be forced to enter their password repeatedly. A farmer should normally authenticate once and remain signed in across browser closes, phone restarts and ordinary returns to the PWA. The session is persistent, but it is not permanent or exempt from security checks.
+
+| Policy | Adopted requirement |
+|---|---|
+| Normal login experience | Sign in once; do not prompt for credentials on every visit or browser restart |
+| Cookie type | Persistent, server-managed authentication cookie; not a browser-session-only cookie |
+| Inactivity expiry | 90 days without qualifying authenticated activity |
+| Absolute maximum age | 180 days from the original authentication, even if the session is continuously used |
+| Renewal | Renew the inactivity window automatically during valid authenticated activity, subject to the absolute maximum age |
+| Device handling | Each browser/device has its own revocable session |
+| Manual logout | Revoke the current session and clear its cookie |
+| Password/security event | Revoke affected sessions after password reset/change, account disable or other approved security event |
+| Sensitive actions | Require fresh authentication where the risk justifies it; ordinary farm record work should not trigger repeated login prompts |
+
+**How the lifetime limits work**
+
+- The 90-day inactivity window is a rolling limit. Valid authenticated activity can refresh that inactivity deadline.
+- The 180-day absolute limit is measured from the original sign-in and is not extended by routine activity. When it is reached, the farmer must authenticate again.
+- Cookie expiry and the authoritative server-side session expiry must agree. A browser cookie must never keep an expired or revoked server session alive.
+- The backend must validate the session on protected requests. Possession of a cookie alone is not sufficient authorization; resource ownership and permissions are checked separately.
+- Session renewal and Supabase refresh-token rotation must be handled by a tested, supported server-side adapter. Concurrent requests must not cause refresh-token rotation races that unexpectedly log the farmer out.
+- Expired, revoked, malformed or unverifiable sessions are rejected. The API returns an unauthenticated response and the PWA asks the farmer to sign in again.
+
+**Security boundaries**
+
+- Use `HttpOnly`, `Secure` in production, an appropriately restrictive `SameSite` setting, host-only scope by default, and CSRF protection for state-changing requests.
+- Do not store Supabase access or refresh tokens in browser local storage, session storage, or JavaScript-readable cookies.
+- Do not log cookies, session identifiers, access tokens or refresh tokens.
+- Provide a way to revoke an individual device session and, where appropriate, all sessions for an account.
+- On shared or public devices, users should sign out when finished. Persistent login is intended for a farmer's own device, not unattended shared devices.
+- Reauthentication for high-risk actions is an additional security check; it does not shorten the ordinary session lifetime for routine farm work.
+
+These durations are the adopted initial product policy. They are not claimed to be Supabase defaults. Before production, verify that the chosen Supabase Auth configuration, cookie/session adapter and server-side session store can enforce both limits reliably. If the underlying provider imposes a shorter limit, document and resolve that mismatch rather than silently promising a longer session.
+
 ### 3.2 Sign-in sequence
 
 ```text
