@@ -34,6 +34,7 @@ For every phase:
 | [Current Architecture](./ARCHITECTURE.md) | Existing frontend routes, providers, contracts and the planned frontend-to-backend boundary |
 | [Implementation Log](./IMPLEMENTATION_LOG.md) | Verified progress, test evidence, decisions, blockers and remaining work |
 | [Frontend-to-Backend API Contract](./FRONTEND_API_CONTRACT.md) | Maps existing farmer/admin provider methods to proposed API operations, security controls, data-integrity rules and unresolved contract decisions |
+| [Farmer Onboarding and Guided Product Tour](./ONBOARDING_AND_PRODUCT_TOUR.md) | Specifies account entry, first-farm setup, multi-farm context, optional first-batch guidance, and the complete farmer-facing tour script and behavior |
 
 ### Fixed project constraints
 
@@ -593,8 +594,8 @@ Keep the status labels precise:
 
 ## 5. Immediate next step
 
-Start at **Phase 0**, not at authentication or database feature coding.
+The farmer onboarding and guided-tour specification is now documented in [Farmer Onboarding and Guided Product Tour](./ONBOARDING_AND_PRODUCT_TOUR.md). Before implementing it, resolve the farm-creation fields and remaining decisions listed in that document, reconcile them with the authentication/session and multi-farm provider contracts, and preserve the rule that onboarding never requires fictitious farm data.
 
-Once the local repository baseline is confirmed, move to **Phase 1** and inspect the actual provider contracts. Then implement only **Phase 2** (the minimal Fastify foundation), test it, and update the implementation log. We will not jump to the next phase until the current phase's exit evidence is available.
+Start at **Phase 0**, not at authentication or database feature coding. Once the local repository baseline is confirmed, continue the existing phase gates. Do not jump directly into onboarding UI code: authentication, farm ownership, farm creation and farm-scoped context must be reliable first.
 
 **Current verified position when this map was written:** the frontend preview and its typed data-provider boundaries exist; the backend package, Fastify service and Supabase CLI project have not yet been established. The architecture and policies in the linked documents are plans/approved decisions, not implemented functionality.
