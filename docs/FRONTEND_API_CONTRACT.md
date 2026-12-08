@@ -332,3 +332,20 @@ This decision approves multiple farms per account; it does **not** approve share
 - Farm deletion/archive and transfer-of-ownership behavior remain separate decisions.
 
 This is an approved product requirement. The exact SQL schema and provider changes still require design review and tests.
+
+
+## Approved farm and house setup contract
+
+The exact first-release form fields and workflows are settled in [Farm and House Setup Specification](./FARM_SETUP_SPECIFICATION.md).
+
+- Farm creation requires a farm name and a district/city administrative ID. Sub-county/division/town council, parish/ward and village/cell are optional cascading IDs; region/sub-region are derived from the maintained UBOS dataset. Optional description is capped at 500 characters.
+- Farm names are not unique per owner. Account phone is not copied into farm data.
+- Farm creation does not create a house. A farm with zero houses is valid and can be selected as the active workspace.
+- House creation is a separate farm-scoped operation. It requires a 1–40 character name unique within that farm after trimming/case normalization. Planned capacity is optional and must be a positive whole number when supplied.
+- The live provider must expose farm list/create/select and house list/create capabilities (or equivalent explicit typed operations); no implicit first-farm selection is permitted when multiple farms exist.
+- Create retries must be idempotent or safely recover the already-created resource before retrying. A failed workspace refresh after a successful create must not resubmit the create operation.
+- The backend derives owner identity from the verified session and validates administrative IDs and farm ownership. Client IDs are selectors, not authorization.
+
+Proposed house routes: `GET /api/v1/farms/:farmId/houses` and `POST /api/v1/farms/:farmId/houses`. These are design proposals, not implemented endpoints.
+
+Farm archive/deletion, ownership transfer, shared memberships, active-farm persistence across devices, house edit/delete and the one-active-batch-per-house rule remain separately gated decisions.
