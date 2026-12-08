@@ -5,7 +5,7 @@
 **Last reviewed:** 2026-12-08  
 **Related documents:** [Backend Roadmap](./BACKEND_ROADMAP.md) · [Security Architecture](./SECURITY_ARCHITECTURE.md) · [Architecture](./ARCHITECTURE.md)
 
-> This document translates the existing frontend data contracts and approved security principles into a database workflow. It is not a migration file and does not claim that a database, authentication provider, RLS policy or backend already exists. The project has selected **Supabase as its managed PostgreSQL service**. This document therefore treats PostgreSQL and native PostgreSQL RLS as the target database platform. The backend uses TypeScript on Node.js with Fastify, deployed to Render. The selected initial sign-in method is **Supabase Auth email/password**. The Fastify TypeScript backend will be deployed to Render from the GitHub repository. Notification authorization and triggering must be enforced by trusted server-side logic; notification channels and delivery providers remain separately gated. SMS is not in scope. Do not claim any Supabase project, schema, policy or authentication flow is already deployed.
+> This document translates the existing frontend data contracts and approved security principles into a database workflow. It is not a migration file and does not claim that a database, authentication provider, RLS policy or backend already exists. The project has selected **Supabase as its managed PostgreSQL service**. This document therefore treats PostgreSQL and native PostgreSQL RLS as the target database platform. The backend uses TypeScript on Node.js with Fastify, deployed to Render. The selected initial sign-in method is **Supabase Auth email/password**. The Fastify TypeScript backend is deployed to Render from the GitHub repository. The selected data-access client is `@supabase/supabase-js`, used server-side with request-scoped user JWTs for normal data operations. The selected migration system is Supabase CLI with version-controlled SQL files under `supabase/migrations/`. Notification authorization and triggering must be enforced by trusted server-side logic; notification channels and delivery providers remain separately gated. SMS is not in scope. Do not claim any Supabase project, schema, policy or authentication flow is already deployed.
 
 ---
 
@@ -1171,7 +1171,7 @@ Application/domain service
 Transaction + data-access repository
     |
     v
-Database constraints + RLS (if supported)
+PostgreSQL constraints + RLS (Supabase)
     |
     v
 Authoritative result
@@ -1193,6 +1193,47 @@ Rules:
 - Keep server errors safe and actionable without revealing SQL or internal stack traces.
 - Distinguish validation, authentication, authorization, conflict and server errors.
 - The current demo provider remains a preview adapter and must not be used as a live fallback after API failure.
+
+---
+
+### 9.1 Selected data-access implementation
+
+**Decision:** use `@supabase/supabase-js` in the Fastify backend. Do not add an ORM or a second SQL query builder to the initial implementation.
+
+Request flow for ordinary farmer data:
+
+1. The PWA sends an HTTPS request to Fastify with the Supabase Auth access token in the Authorization bearer header.
+2. A Fastify authentication hook verifies the token with Supabase Auth (for example, `auth.getUser(token)`). Merely decoding the JWT is not sufficient.
+3. The hook creates or supplies a request-scoped Supabase client configured with the verified user's bearer token. Do not share a mutable Authorization header/client between concurrent users.
+4. Route handler validates the request with its TypeBox/JSON Schema.
+5. Service derives the actor from the verified request identity, checks the requested operation and farm/resource permissions, then calls a domain repository.
+6. Repository performs typed Supabase queries using the request-scoped client. PostgreSQL RLS evaluates the signed-in identity using `auth.uid()`; database grants and constraints also apply.
+7. Service maps the authoritative result to a safe API DTO. It does not expose internal database rows indiscriminately.
+
+**Privileged operations:** a separate server-only client may use a Supabase secret/service-role key only for narrowly approved operations that cannot safely run with the caller's JWT. Its module must not be imported by ordinary farmer repositories. Each call must perform explicit authorization and resource checks before privilege elevation, and write an audit event when the operation is sensitive. The service-role key bypasses RLS; it is not a substitute for application permissions.
+
+**Atomic operations:** Supabase JS requests do not form a shared multi-query transaction. Operations that must commit or fail as a unit must be implemented as reviewed PostgreSQL functions invoked through RPC (or another explicitly approved transactional server-side path). Examples include flock ledger plus batch balance changes and financial record plus audit event. Prefer `SECURITY INVOKER`. Any `SECURITY DEFINER` function needs a fixed safe `search_path`, minimal EXECUTE grants, internal actor/permission checks and dedicated security tests.
+
+**Types and validation:** generate database TypeScript types from the local Supabase schema with the CLI and commit the generated file. Use those types in repository modules. TypeBox/JSON Schema validates external HTTP input at runtime; generated TypeScript types alone do not validate incoming data or authorize access.
+
+**Repository boundary:** Fastify routes call services; services call domain-specific repositories; only repositories access the Supabase client. Do not query Supabase from React components or providers. Do not silently fall back to demo data when a live API request fails.
+
+### 9.2 Selected migration tooling and workflow
+
+Use the **Supabase CLI** as the only initial database migration tool.
+
+- Keep project configuration in `supabase/config.toml`.
+- Keep ordered, timestamped SQL migrations in `supabase/migrations/`.
+- Use the Supabase CLI local development stack for schema development and automated database tests.
+- Use `supabase/seed.sql` only for deterministic local/test fixtures. Never put production farmer data, production admin identities, passwords or secrets in seed files.
+- Create a migration for each coherent change. Include grants, RLS policies, indexes, constraints, functions and triggers in reviewed migrations, not manual production dashboard edits.
+- Before merge, reset a clean local database, apply the full migration history, test an upgrade from the prior migration state, run database linting and execute RLS/authorization tests (pgTAP or equivalent).
+- Regenerate and commit TypeScript database types after schema changes; CI should detect drift between migrations and generated types.
+- Apply hosted migrations only through a protected, reviewed deployment step using Supabase CLI (for example, `supabase db push` with the current supported CLI workflow). Keep the migration credential outside Render runtime and browser environments.
+- Do not edit migrations that have already been applied to a shared/production environment. Correct mistakes with a new forward migration. For risky changes use expand/migrate/contract and a deliberate backfill plan.
+- Keep a documented backup/restore checkpoint before high-risk production migrations. Destructive changes require explicit review and a tested recovery plan.
+
+No Prisma, Drizzle, TypeORM, Kysely, node-postgres pool or separate migration framework is approved for the initial implementation. Reconsider only if concrete transaction/query needs cannot be met safely by Supabase JS plus PostgreSQL functions/RPC.
 
 ---
 
@@ -1319,7 +1360,7 @@ Never run the application as database superuser or table owner. Keep credentials
 
 ## 13. Migration and implementation workflow
 
-Do not write final SQL migrations until the stack and unresolved domain rules are decided.
+The data-access client and migration tooling are selected. Do not write production domain migrations until the data dictionary, farm ownership model, admin permission matrix and high-risk business rules are approved. The CLI workflow and local test setup can be scaffolded before those domain decisions are complete.
 
 ### Phase 1 — Verify requirements
 
@@ -1347,7 +1388,8 @@ Do not write final SQL migrations until the stack and unresolved domain rules ar
 
 - Draw final ERD.
 - Define tables, columns, nullability, types, constraints and indexes.
-- Define migration and rollback strategy.
+- Use Supabase CLI migrations with forward-fix and expand/migrate/contract rules.
+- Define the protected hosted migration deployment and backup checkpoint.
 - Create migration role and application role.
 - Add RLS and policy inventory if supported.
 - Seed only controlled role/permission definitions; never seed production admin passwords.
@@ -1476,9 +1518,9 @@ These items are intentionally unresolved. Do not guess them.
 30. What are audit retention and data deletion requirements?
 
 ### Platform and operations
-31. Backend framework/runtime and whether farmer operations use the Supabase Data API directly or a server-side API layer?
+31. Selected: the PWA calls the Fastify API; Fastify uses request-scoped `@supabase/supabase-js` clients carrying the verified user's JWT for normal operations.
 32. Supabase Auth email/password is selected; decide email verification, password reset policy, rate limits and session lifecycle.
-33. Migration workflow/tooling and local Supabase development setup?
+33. Selected: Supabase CLI SQL migrations in `supabase/migrations/`, local CLI development, generated database types and protected hosted migration deployment. CI details remain to be implemented.
 34. PWA offline behavior and local data retention?
 35. Backup frequency, retention and recovery objectives for the selected Supabase plan?
 36. Uganda-specific privacy/legal review and operational notification requirements?
