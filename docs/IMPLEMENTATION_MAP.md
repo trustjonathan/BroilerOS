@@ -33,6 +33,7 @@ For every phase:
 | [Database Workflow](./DATABASE_WORKFLOW.md) | PostgreSQL modelling, migrations, constraints, RLS, database testing and data ownership |
 | [Current Architecture](./ARCHITECTURE.md) | Existing frontend routes, providers, contracts and the planned frontend-to-backend boundary |
 | [Implementation Log](./IMPLEMENTATION_LOG.md) | Verified progress, test evidence, decisions, blockers and remaining work |
+| [Frontend-to-Backend API Contract](./FRONTEND_API_CONTRACT.md) | Maps existing farmer/admin provider methods to proposed API operations, security controls, data-integrity rules and unresolved contract decisions |
 
 ### Fixed project constraints
 
@@ -107,6 +108,7 @@ For every phase:
 - A checked list of existing provider methods and their callers.
 - A list of required API operations and response shapes.
 - A list of unresolved product/domain decisions with an owner or validation step.
+- The [Frontend-to-Backend API Contract](./FRONTEND_API_CONTRACT.md) is reviewed and reconciled with the database model and security policies.
 - No UI redesign required to describe the data flow.
 
 **Do not:** write endpoints based only on screenshots, assume displayed calculations are approved formulas, or treat demo fixtures as real production data.
