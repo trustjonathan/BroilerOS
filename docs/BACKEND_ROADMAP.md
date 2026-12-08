@@ -114,9 +114,22 @@ The backend must provide implementations of these contracts, or a deliberate ver
 
 ## 4. Architecture and technology decision gate
 
-Selected: Supabase managed PostgreSQL, Supabase Auth email/password for initial sign-in, and Render as the backend deployment target with GitHub as the source repository. Still to decide: backend language/framework, ORM/query layer, migration tooling, exact Supabase access pattern, and any notification delivery provider. Do not treat undecided items as selected.
+Selected: Supabase managed PostgreSQL, Supabase Auth email/password for initial sign-in, Render as the backend deployment target with GitHub as the source repository, and **TypeScript on Node.js with Fastify** as the backend stack. Fastify is selected as the lightweight HTTP framework. Still to decide: data-access/query layer, migration tooling, exact Supabase access pattern, and any notification delivery provider. Do not treat undecided items as selected.
 
 ### 4.1 Required architecture shape
+
+### Selected backend runtime and framework
+
+- **Language:** TypeScript.
+- **Runtime:** Node.js (use a currently supported LTS release compatible with the selected Fastify major version and Render runtime).
+- **HTTP framework:** Fastify. It is selected for its low-overhead request handling, plugin encapsulation and built-in schema-based validation/serialization.
+- **Request schemas:** use JSON Schema with TypeBox and the Fastify Type Provider so runtime validation and TypeScript inference share the same definitions. Treat schemas as trusted application code; never compile schemas supplied by users.
+- **Architecture:** modular monolith. Keep route handlers thin; put business rules in domain/service functions and persistence in repositories/data-access modules.
+- **Performance rule:** keep request handlers asynchronous and I/O-bound; avoid blocking CPU work, unnecessary middleware and large dependency bundles. Add background workers/queues only when an approved task genuinely needs them.
+- **Accuracy rule:** TypeScript types alone are not input validation. Validate all external inputs at runtime, enforce critical invariants again in PostgreSQL constraints/transactions, and test calculations and authorization boundaries.
+- **No premature microservices.** Start with one Render web service and one Supabase PostgreSQL project; split only when measured operational needs justify it.
+
+Fastify's documentation describes it as a low-overhead framework and documents its TypeScript/type-provider and compiled schema validation approach. This supports the project's lightweight/fast requirement without sacrificing input validation. See [Fastify TypeScript](https://fastify.dev/docs/latest/Reference/TypeScript/), [Fastify validation and serialization](https://fastify.dev/docs/latest/Reference/Validation-and-Serialization/) and [Fastify Type Providers](https://fastify.dev/docs/latest/Reference/Type-Providers/).
 
 Deployment topology:
 
@@ -168,7 +181,7 @@ Complete and record an ADR (Architecture Decision Record) for each item:
 
 | Decision | Evidence to collect | Acceptance condition |
 | --- | --- | --- |
-| Backend runtime/framework | Team's ability to maintain it; TypeScript integration; validation, routing, testing and security support | The owner can run, debug, test and deploy it confidently |
+| Backend runtime/framework | TypeScript + Node.js + Fastify selected; verify supported Node LTS on Render, schema validation, testing and maintainability | Owner can run, debug, test and deploy the Fastify service confidently |
 | Database | Relational constraints, transactions, backup/restore, hosting cost and operational support | Supports transactions and referential integrity for farm/record/financial data |
 | Data access layer | Migration quality, type safety, query visibility and transaction support | Schema changes are reproducible and reviewable |
 | Authentication/session strategy | Browser/PWA behavior, secure cookie support, password recovery and account lifecycle | Session secrets are not exposed to browser JavaScript; CSRF protections are defined where applicable |
