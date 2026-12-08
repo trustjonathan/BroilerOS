@@ -132,6 +132,58 @@ Farm creation and house creation each need an idempotency strategy for safe retr
 13. Batch creation without a house is blocked with a helpful explanation; cross-farm house IDs are rejected.
 14. A zero-house farm has a usable empty state and can navigate the rest of the workspace.
 
-## 9. Decisions intentionally left separate
+## 9. Farm lifecycle and ownership decisions
 
-This specification does not decide farm archive/deletion, ownership transfer, shared memberships, account-wide dashboards, exact active-farm persistence across devices, house editing/merging/deletion, or the final one-active-batch-per-house rule. These require separate lifecycle/product decisions and must not be guessed during onboarding implementation.
+### Farm archive and restoration
+
+- Farms are archived, not hard-deleted, in the first release. Operational, financial, marketplace and audit history is retained.
+- Only the owner may archive or restore their farm.
+- A farm cannot be archived while it has an active batch. The farmer must complete the batch through the normal batch workflow first.
+- On archive, active marketplace listings owned by the farm are paused; existing enquiries and history remain readable to the owner.
+- An archived farm is excluded from the normal active-farm selector and cannot receive new operational records, expenses, sales, houses, batches or listings.
+- The owner can view archived farm history in an Archived farms area and restore the farm.
+- Restoring a farm does not automatically republish its listings; the owner must explicitly reactivate each listing.
+- No permanent-delete control is offered in the farmer UI. Any legally required account/data erasure is handled through a separately designed privacy process, with lawful retention obligations assessed.
+
+### Ownership transfer and sharing
+
+- Farm ownership transfer is not supported in the first release, including manual in-app transfer.
+- One farm has one owner. Staff, family, manager invitations and shared membership are deferred.
+- Support/admin access is not a substitute for ownership and must follow the separately approved audited support-access policy.
+
+### Active farm selection
+
+- The active farm selection is remembered per browser/device using a device-local preference.
+- The saved farm ID is only a convenience selector; every API request revalidates that the authenticated user owns the farm and that it is not archived.
+- On a device with one active farm, select it automatically. With multiple farms, remember that device's last valid selection. If there is no valid saved selection (new device, cleared storage, deleted/archived farm), show the farm picker rather than silently selecting the first farm.
+- Farm selection is independent across devices. Changing the active farm on one device does not change another device's selection.
+- Logout clears the local active-farm preference. It must not affect the server-side farm or other devices.
+
+## 10. House lifecycle decisions
+
+- A house can be renamed and its optional planned capacity can be changed by its farm owner.
+- House name remains unique within the farm after trimming and case normalization.
+- Capacity may be cleared (null) or set to a positive whole number. Changing capacity affects the current planning display only; it does not rewrite historical batch placement data.
+- Houses are archived, not hard-deleted, once created. Archive is blocked while the house has an active batch.
+- An archived house is unavailable for new batches and new operational activity, but its historical batches and records remain visible.
+- A house can be restored by its farm owner. Restoration is blocked if the house has an active batch (which should not normally occur because archive is blocked while active).
+- House merging and permanent deletion are not supported in the first release. A mistakenly created empty house can be archived.
+- House occupancy is derived from its active batch relationship; farmers do not manually toggle occupied/available.
+
+## 11. Batch-to-house occupancy rule
+
+- A house may have at most one active batch at a time.
+- A batch must reference a real, non-archived house in the same farm.
+- A second active batch cannot be created until the previous batch is explicitly marked completed.
+- Completion is an explicit farmer action with a confirmation step; target-sale date passing does not automatically complete a batch.
+- A completed batch retains its records and history and cannot be silently reopened. Any correction/reversal workflow requires a separately designed audited operation.
+- Enforce the one-active-batch rule in PostgreSQL with a partial unique index (or an equivalent concurrency-safe constraint) on active batches per house, in addition to service validation. This closes the race where two simultaneous requests might both pass an application-only check.
+- A house becomes available for a new batch only after the previous batch is completed. No capacity-based hard block is added until stocking rules are validated by poultry-domain experts.
+
+## 12. First-batch onboarding decision
+
+First-batch setup is optional and is offered from the post-creation checklist/dashboard, not as a mandatory registration/farm-creation step. It is shown only when the farm has at least one eligible house. If no house exists, the app offers Add a house and explains the dependency.
+
+## 13. Remaining separate decisions
+
+The following are intentionally outside this first-release setup contract: an account-wide multi-farm dashboard; any ownership-transfer or shared-membership feature; permanent deletion and legal retention workflows; house merging; and any future poultry capacity/stocking-density enforcement.
