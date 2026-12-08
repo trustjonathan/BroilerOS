@@ -328,3 +328,18 @@ The script was mapped against the current farmer routes in `src/App.tsx`, `src/p
 - Obtain reviewed Luganda translations.
 
 No onboarding/tour code or automated tests have been created. The document is a specification, not an implementation claim.
+
+
+## Product decision — farms may start with zero houses
+
+**Status:** Approved by the product owner.
+
+- A farmer may create a farm with zero houses.
+- House creation is an optional follow-up after farm creation; it is not a registration or farm-creation gate.
+- The farmer can enter and use the farm workspace before adding a house.
+- The onboarding checklist may recommend adding houses, but the farmer can defer that task.
+- Do not create a placeholder/default house automatically.
+- A batch must not be created without a valid house if the final batch-to-house domain relationship requires one. The interface should explain the prerequisite and direct the farmer to add a house.
+- Empty states for farms with no houses and/or no active batches must be helpful and must not imply setup failure.
+
+Updated `docs/ONBOARDING_AND_PRODUCT_TOUR.md` to replace the former open question with this approved decision. No application code or database migration was changed.
