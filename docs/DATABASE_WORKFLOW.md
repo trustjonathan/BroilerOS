@@ -5,7 +5,7 @@
 **Last reviewed:** 2026-12-08  
 **Related documents:** [Backend Roadmap](./BACKEND_ROADMAP.md) · [Security Architecture](./SECURITY_ARCHITECTURE.md) · [Architecture](./ARCHITECTURE.md)
 
-> This document translates the existing frontend data contracts and approved security principles into a database workflow. It is not a migration file and does not claim that a database, authentication provider, RLS policy or backend already exists. The project has selected **Supabase as its managed PostgreSQL service**. This document therefore treats PostgreSQL and native PostgreSQL RLS as the target database platform. The backend runtime/framework, whether farmer data operations use the Supabase Data API directly or a server-side API layer, The selected initial sign-in method is **Supabase Auth email/password**. The backend will be deployed to Render from the GitHub repository. Notification authorization and triggering must be enforced by trusted server-side logic; notification channels and delivery providers remain separately gated. SMS is not in scope. Do not claim any Supabase project, schema, policy or authentication flow is already deployed.
+> This document translates the existing frontend data contracts and approved security principles into a database workflow. It is not a migration file and does not claim that a database, authentication provider, RLS policy or backend already exists. The project has selected **Supabase as its managed PostgreSQL service**. This document therefore treats PostgreSQL and native PostgreSQL RLS as the target database platform. The backend uses TypeScript on Node.js with Fastify, deployed to Render. The selected initial sign-in method is **Supabase Auth email/password**. The Fastify TypeScript backend will be deployed to Render from the GitHub repository. Notification authorization and triggering must be enforced by trusted server-side logic; notification channels and delivery providers remain separately gated. SMS is not in scope. Do not claim any Supabase project, schema, policy or authentication flow is already deployed.
 
 ---
 
@@ -1189,7 +1189,7 @@ Rules:
 - No direct database SDK connection from the browser using privileged credentials.
 - No client-side role or farm-owner authority.
 - Do not mark a mutation successful until the backend confirms commit.
-- Use typed API DTOs and runtime validation; TypeScript types disappear at runtime.
+- Use typed API DTOs and Fastify JSON Schema/TypeBox runtime validation; TypeScript types disappear at runtime.
 - Keep server errors safe and actionable without revealing SQL or internal stack traces.
 - Distinguish validation, authentication, authorization, conflict and server errors.
 - The current demo provider remains a preview adapter and must not be used as a live fallback after API failure.
