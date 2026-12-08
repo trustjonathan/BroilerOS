@@ -1,7 +1,7 @@
 import Fastify, {
   type FastifyServerOptions,
 } from "fastify";
-import { registerErrorHandler } from "./plugins/error-handler.js";
+import { registerErrorHandlers } from "./plugins/error-handler.js";
 import { healthRoutes } from "./routes/health.js";
 
 export interface BuildAppOptions {
@@ -25,7 +25,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     return payload;
   });
 
-  registerErrorHandler(app);
+  registerErrorHandlers(app);
   app.register(healthRoutes);
 
   return app;

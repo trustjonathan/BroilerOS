@@ -68,7 +68,7 @@ function toSafeErrorResponse(
   };
 }
 
-export function registerErrorHandler(app: FastifyInstance): void {
+export function registerErrorHandlers(app: FastifyInstance): void {
   app.setErrorHandler((error, request, reply) => {
     const safeResponse = toSafeErrorResponse(error, request.id);
 
@@ -83,4 +83,16 @@ export function registerErrorHandler(app: FastifyInstance): void {
       .status(safeResponse.statusCode)
       .send(safeResponse.body);
   });
+
+  // Fastify handles unmatched routes through a separate not-found handler;
+  // setErrorHandler alone does not normalize these responses.
+  app.setNotFoundHandler((request, reply) =>
+    reply.status(404).send({
+      error: {
+        code: "NOT_FOUND",
+        message: "The requested resource was not found.",
+        requestId: request.id,
+      },
+    }),
+  );
 }

@@ -481,3 +481,8 @@ A post-commit review identified two gaps before the foundation can pass its veri
 - The development scripts now use Node 22's built-in optional environment-file loading, so the documented `.env.example` copy step actually works without adding a dotenv dependency.
 
 The error handler also now gives safe, specific codes/messages for common 401, 403 and 409 responses. These changes are a review correction, not evidence that tests have run.
+
+
+### Code review follow-up — unmatched route handling
+
+A further review confirmed that Fastify routes unmatched requests through `setNotFoundHandler`, separately from the normal error handler. A dedicated not-found handler is now registered so 404 responses use the same safe error envelope and server-generated request ID. The existing integration test checks this contract. Automated execution is still pending.
