@@ -3,7 +3,7 @@
 **Status:** Database design and workflow specification — not an implemented schema  
 **Repository:** `trustjonathan/BroilerOS`  
 **Last reviewed:** 2026-12-08  
-**Related documents:** [Backend Roadmap](./BACKEND_ROADMAP.md) · [Security Architecture](./SECURITY_ARCHITECTURE.md) · [Architecture](./ARCHITECTURE.md)
+**Related documents:** [Backend Roadmap](./BACKEND_ROADMAP.md) · [Security Architecture](./SECURITY_ARCHITECTURE.md) · [Architecture](./ARCHITECTURE.md) · [Backend Structure and Authentication Flow](./BACKEND_STRUCTURE_AND_AUTH_FLOW.md)
 
 > This document translates the existing frontend data contracts and approved security principles into a database workflow. It is not a migration file and does not claim that a database, authentication provider, RLS policy or backend already exists. The project has selected **Supabase as its managed PostgreSQL service**. This document therefore treats PostgreSQL and native PostgreSQL RLS as the target database platform. The backend uses TypeScript on Node.js with Fastify, deployed to Render. The selected initial sign-in method is **Supabase Auth email/password**. The Fastify TypeScript backend is deployed to Render from the GitHub repository. The selected data-access client is `@supabase/supabase-js`, used server-side with request-scoped user JWTs for normal data operations. The selected migration system is Supabase CLI with version-controlled SQL files under `supabase/migrations/`. Notification authorization and triggering must be enforced by trusted server-side logic; notification channels and delivery providers remain separately gated. SMS is not in scope. Do not claim any Supabase project, schema, policy or authentication flow is already deployed.
 
