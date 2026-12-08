@@ -316,16 +316,16 @@ The script was mapped against the current farmer routes in `src/App.tsx`, `src/p
 - Admin screens are excluded from the farmer tour.
 - No application source code, route, database schema or SQL migration was changed.
 
-### Remaining decisions before implementation
+### Remaining decisions before onboarding implementation
 
-- Confirm exact farm creation fields and the authoritative Uganda region/district source.
-- Confirm whether a farm may start with zero houses (recommended).
-- Decide whether house setup is part of onboarding or a later checklist action.
-- Decide farm archive/deletion and ownership transfer.
-- Confirm active-farm selector behavior on desktop/mobile and per-device persistence.
-- Confirm whether first-batch setup remains optional after onboarding (recommended).
-- Verify the production behavior of dashboard metrics, tasks, reminders, marketplace, inbox, CSV export, privacy controls and account deletion before finalizing the user-facing script.
-- Obtain reviewed Luganda translations.
+Farm creation fields, zero-house behavior and the first-release house workflow are now settled in [Farm and House Setup Specification](./FARM_SETUP_SPECIFICATION.md).
+
+Still separate:
+- Farm archive/deletion and ownership transfer.
+- Active-farm persistence across devices and exact selector behavior.
+- House edit/merge/delete lifecycle and the one-active-batch-per-house rule.
+- Production verification of dashboard metrics, tasks, reminders, marketplace, inbox, CSV export, privacy controls and account deletion before finalizing the tour copy.
+- Fluent-speaker and broiler-farmer review of Luganda translations.
 
 No onboarding/tour code or automated tests have been created. The document is a specification, not an implementation claim.
 
