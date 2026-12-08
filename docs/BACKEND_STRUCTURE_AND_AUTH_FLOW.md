@@ -201,7 +201,7 @@ Separating them prevents:
 - Frontend and backend dependencies from becoming one confusing package.
 - Render from accidentally starting the Vite development server instead of the API.
 
-The existing root `package.json` remains the frontend package. The backend gets its own `package.json` and lockfile. Render's service root directory will be `backend`; the Supabase CLI project remains at repository root. The exact Render build/start commands and CI path filters will be recorded when deployment configuration is implemented.
+The existing root `package.json` remains the frontend package. The backend gets its own `package.json` and lockfile. The current root package pins Node.js `22.23.5` through Volta; initially pin the backend to the same tested runtime to avoid local/deployment drift, and change it only through a deliberate compatibility review. Render's service root directory will be `backend`; the Supabase CLI project remains at repository root. The exact Render build/start commands and CI path filters will be recorded when deployment configuration is implemented.
 
 ### 2.2 Responsibilities of important files
 
