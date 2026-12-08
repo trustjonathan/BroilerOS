@@ -1625,15 +1625,27 @@ The existing `UserWorkspaceSnapshot` has a singular `farm` property and current 
 Suggested API routes for design purposes (not implemented):
 - `GET /api/v1/farms` — list farms owned by the authenticated user.
 - `POST /api/v1/farms` — create a farm owned by the authenticated user.
+- `GET /api/v1/farms/:farmId/houses` and `POST /api/v1/farms/:farmId/houses` — list/create houses under an authorized farm.
 - `GET /api/v1/farmer/workspace?farmId=...` — load one selected farm's workspace after ownership validation.
+
+### Settled farm and house setup requirements
+
+See [Farm and House Setup Specification](./FARM_SETUP_SPECIFICATION.md).
+
+- Farm name is required (2–80 characters); duplicate names are allowed for the same owner because the farm ID is authoritative.
+- District/city is required and selected from the maintained UBOS administrative-unit dataset. Sub-county/division/town council, parish/ward and village/cell are optional cascading references. Region/sub-region are derived.
+- Farm description is optional (maximum 500 characters). Account phone is not duplicated as a farm contact field.
+- Farm creation and house creation are separate transactions. A farm may start with zero houses.
+- House name is required (1–40 characters), unique within a farm after trim/case normalization. Planned bird capacity is optional and, when supplied, must be a positive integer.
+- Planned capacity is informational in the first release; do not enforce an unvalidated stocking-density rule.
+- Farm and house create operations need safe retry/idempotency behavior and owner-scoped RLS.
 
 ### Decisions still open
 
-- Whether farm names must be unique per owner.
 - Whether a user may archive a farm and how archived farms appear in selection.
 - Whether ownership transfer is ever supported.
-- Whether a farm can have more than one owner (not supported in the initial owner-only model).
-- Exact farm creation fields and whether house creation occurs in the same onboarding transaction.
 - Whether any account-wide dashboard is needed in addition to the selected-farm dashboard.
+- House edit/merge/delete lifecycle and the final one-active-batch-per-house rule.
+- Exact active-farm persistence across devices.
 
 These open points do not reverse the approved multi-farm requirement. They must be resolved before the corresponding schema constraints or UI workflows are implemented.
