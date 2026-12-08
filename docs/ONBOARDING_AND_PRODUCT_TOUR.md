@@ -550,18 +550,34 @@ The exact folder layout is a proposal, not an instruction to create files immedi
 - Changing a farm ID in a request cannot expose another farmer's data.
 - No shared membership/collaboration is implied by the tour; that capability remains deferred.
 
-## 11. Required decisions before implementation
+## 11. Settled product decisions and release-verification gates
 
-1. Confirm the first-farm fields and authoritative Uganda district/region source.
-2. **Resolved:** a farm may initially have zero houses. House creation is optional and can happen after farm creation.
-3. Decide whether house setup belongs in onboarding or is a later checklist action.
-4. Confirm farm archive/deletion and ownership transfer behavior.
-5. Confirm how active farm selection is presented on desktop and mobile and whether the selection is remembered per device.
-6. Confirm whether first-batch setup is offered during onboarding or only as a dashboard prompt (recommended: optional dashboard/checklist prompt).
-7. Confirm the exact semantics of dashboard metrics, tasks and reminder preferences before writing definitive guidance.
-8. Confirm which marketplace listing and enquiry actions are truly live at release.
-9. Confirm the production status of CSV export, offline sync, phone-sharing enforcement, reports, policy links and account deletion.
-10. Have Luganda copy reviewed by fluent speakers and farmers, especially broiler and financial terminology.
+The first-release farm and house product decisions are settled in [Farm and House Setup Specification](./FARM_SETUP_SPECIFICATION.md). In particular:
+
+- Farm creation and first-house creation are separate; zero-house farms are valid.
+- Farm archive/restore is supported; hard deletion and ownership transfer are not.
+- Active farm selection is remembered per device/browser and revalidated by the server. A new device with multiple farms shows a picker.
+- Houses can be renamed and have planned capacity updated; they are archived rather than deleted or merged.
+- A house can contain at most one active batch. The previous batch must be explicitly completed before a new one starts; enforce this in PostgreSQL under concurrent requests.
+- First-batch setup is optional after farm creation, offered from the checklist/dashboard only when a house exists.
+
+### Tour content truthfulness gates
+
+The guide must not promise a capability simply because a route or preview control exists. Before enabling each tour step, verify its live behavior and server enforcement.
+
+- **Core workspace:** explain farm selection, dashboard, houses/batches, records, money, profile and settings only to the extent those functions are connected to authoritative persisted data.
+- **Dashboard metrics:** describe figures as calculated from recorded facts; explain missing-data states. Do not present demo/sample values, unapproved targets, veterinary advice or inferred calculations as authoritative.
+- **Tasks and reminders:** describe reminders as delivered only after server-side eligibility, scheduling and delivery are implemented and tested. A local preference toggle alone is not proof that a reminder is sent.
+- **Marketplace and enquiries:** enable these tour steps only when listing creation, publishing/pausing, enquiry creation, ownership checks and privacy protections work end-to-end. Otherwise hide the steps or label the feature as not yet available; do not imply buyers can contact farmers.
+- **CSV/export, offline behavior, reports, privacy/phone sharing and account deletion:** explain only verified controls and their actual effects. Do not claim offline writes are synced, phone numbers are protected by consent, or accounts can be deleted until those paths are implemented and tested.
+- **Knowledge:** call guides reviewed/published only when editorial review and publication state are enforced; do not invent veterinary guidance or disease/vaccination advice.
+- **Admin:** keep administrator pages and internal moderation workflows out of the farmer tour.
+
+Feature readiness must come from explicit product capability/configuration, not the presence of demo data or a page route. A disabled capability must not leave a broken tour anchor or dead-end overlay.
+
+### Language and field validation
+
+English is the source language for initial tour copy. Luganda translations must be reviewed by fluent Luganda speakers and broiler farmers for natural phrasing and correct poultry/financial terminology. Do not machine-translate specialist terms and publish them without review. Test the translated UI at mobile widths and with actual users before release.
 
 ## 12. Implementation sequence and gate
 
