@@ -54,7 +54,7 @@ To run the local Supabase stack, install and start Docker Desktop first:
     npm run db:status
     npm run db:reset
 
-The db:reset command is destructive to the local database only: it recreates the local database and replays committed migrations. Do not add a remote reset script. Read the Phase 3 workflow document before linking or changing any hosted project.
+The db:reset command is destructive to the local database only: it recreates the local database and replays committed migrations. Do not add a remote reset script. Read [Phase 3 — Supabase CLI and Migration Workflow](./docs/PHASE_3_SUPABASE_CLI_AND_MIGRATIONS.md) before linking or changing any hosted project.
 
 Create a migration from the repository root:
 

@@ -3,7 +3,7 @@
 **Status:** Database design and workflow specification — not an implemented schema  
 **Repository:** `trustjonathan/BroilerOS`  
 **Last reviewed:** 2026-12-08  
-**Related documents:** [Backend Roadmap](./BACKEND_ROADMAP.md) · [Security Architecture](./SECURITY_ARCHITECTURE.md) · [Architecture](./ARCHITECTURE.md) · [Backend Structure and Authentication Flow](./BACKEND_STRUCTURE_AND_AUTH_FLOW.md)
+**Related documents:** [Backend Roadmap](./BACKEND_ROADMAP.md) · [Security Architecture](./SECURITY_ARCHITECTURE.md) · [Architecture](./ARCHITECTURE.md) · [Backend Structure and Authentication Flow](./BACKEND_STRUCTURE_AND_AUTH_FLOW.md) · [Phase 3 CLI and Migration Workflow](./PHASE_3_SUPABASE_CLI_AND_MIGRATIONS.md)
 
 > This document translates the existing frontend data contracts and approved security principles into a database workflow. It is not a migration file and does not claim that a database, authentication provider, RLS policy or backend already exists. The project has selected **Supabase as its managed PostgreSQL service**. This document therefore treats PostgreSQL and native PostgreSQL RLS as the target database platform. The backend uses TypeScript on Node.js with Fastify, deployed to Render. The selected initial sign-in method is **Supabase Auth email/password**. The Fastify TypeScript backend is deployed to Render from the GitHub repository. The selected data-access client is `@supabase/supabase-js`, used server-side with request-scoped user JWTs for normal data operations. The selected migration system is Supabase CLI with version-controlled SQL files under `supabase/migrations/`. Notification authorization and triggering must be enforced by trusted server-side logic; notification channels and delivery providers remain separately gated. SMS is not in scope. Do not claim any Supabase project, schema, policy or authentication flow is already deployed.
 
@@ -1665,7 +1665,7 @@ See [Farm and House Setup Specification](./FARM_SETUP_SPECIFICATION.md).
 
 ## 13. Migration tooling and operational workflow
 
-The executable migration workflow is specified in the Phase 3 — Supabase CLI and Migration Workflow document. The following rules govern all future schema work:
+The executable migration workflow is specified in [Phase 3 — Supabase CLI and Migration Workflow](./PHASE_3_SUPABASE_CLI_AND_MIGRATIONS.md). The following rules govern all future schema work:
 
 - Supabase CLI is pinned at the repository root; use the documented npm scripts rather than an unpinned global CLI.
 - The shared configuration is supabase/config.jsonc. It identifies the local project only and must not contain a hosted project reference, database password, access token, service-role key or other secret.

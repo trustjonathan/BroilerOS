@@ -156,17 +156,20 @@ For every phase:
 
 **Read first:**
 - [Database Workflow](./DATABASE_WORKFLOW.md)
+- [Phase 3 — Supabase CLI and Migration Workflow](./PHASE_3_SUPABASE_CLI_AND_MIGRATIONS.md)
 - [Security Architecture — database trust boundaries and RLS](./SECURITY_ARCHITECTURE.md)
 - [Backend Roadmap — selected data-access and migration decisions](./BACKEND_ROADMAP.md)
 
 **Actions:**
-1. Install and pin/document a compatible Supabase CLI workflow.
-2. Initialise the root `supabase/` project and create its configuration.
-3. Confirm local development and migration commands using the chosen CLI version.
-4. Establish the rule that schema changes are SQL migrations committed to `supabase/migrations/`.
-5. Establish a clean-database migration test and a safe local seed-data policy.
-6. Decide how generated database TypeScript types will be produced and checked into or consumed by the backend.
-7. Keep development, staging and production Supabase projects/environments distinct where available.
+1. Pin the Supabase CLI version and expose root npm scripts so contributors use the same executable.
+2. Keep the root supabase/config.jsonc in version control; it contains a local project identifier only.
+3. Validate the configuration locally and in GitHub Actions.
+4. Start the local Supabase stack with Docker and verify status, migration listing, clean reset and database lint.
+5. Store all schema changes as reviewed SQL migrations in supabase/migrations/.
+6. Keep seed data absent until synthetic development fixtures are explicitly designed.
+7. Document database TypeScript type generation; decide its output path and CI drift check when the first schema exists.
+8. Keep local, development/staging and production projects distinct. Do not link a hosted project until its purpose and owner are confirmed.
+9. Apply remote migrations only after local clean-reset verification, review of the exact target and a dry run.
 
 **Exit evidence:**
 - Supabase CLI version and commands documented and pinned.
