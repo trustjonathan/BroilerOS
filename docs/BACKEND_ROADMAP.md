@@ -935,3 +935,21 @@ The backend phase is complete only when:
 - Any intentionally deferred UI action is clearly identified as unavailable; it is not silently simulated.
 
 **The goal is not to add the largest backend. The goal is to make every existing screen dependable, secure and useful without inventing product behavior.**
+
+## Adopted account registration and email verification policy — 2026-12-08
+
+**Status:** Product policy approved; implementation pending.
+
+- Farmers can register themselves without an invitation.
+- Administrator accounts are invitation-only; public registration cannot assign admin privileges.
+- Email verification is mandatory before private farm functionality. Unverified users can access public information but cannot create farms or access private farm records.
+- Verification links expire after 24 hours.
+- Successful verification automatically establishes the persistent server-managed BFF login session.
+- Password recovery is email-only; SMS is excluded. Successful password reset revokes existing sessions.
+- Changing an email address requires verification of the new address.
+- Supabase Auth handles password storage and verification; email verification establishes mailbox control, not identity or farm ownership.
+
+Implementation must verify the 24-hour expiry in Supabase Auth, the verification callback and automatic cookie-session establishment, backend enforcement of the unverified-user access gate, session revocation after reset, and new-address verification. These policies are not live until implemented and tested.
+
+See [Backend Folder Structure and Authentication-to-Database Request Flow](./BACKEND_STRUCTURE_AND_AUTH_FLOW.md) for the detailed flow and acceptance criteria.
+
