@@ -12,7 +12,15 @@
 
 ## 1. Security objectives and non-negotiable rules
 
-BroilerOS will use Supabase PostgreSQL. Supabase RLS policies and PostgreSQL grants must be treated as core authorization boundaries, not optional hardening. Any Supabase secret/service-role key bypasses RLS and must remain in trusted server-side code only. Never place it in the React/Vite client bundle. Supabase Auth is the proposed integrated identity provider; its adoption and sign-in method still need explicit confirmation.
+### Selected deployment and identity baseline
+
+- Supabase Auth email/password is the initial sign-in method. Configure password strength, email verification decision, recovery flow, rate limits and session lifecycle before launch.
+- The backend will run on Render and deploy from the BroilerOS GitHub repository. Use HTTPS, protected deployment branches, reviewed changes, health checks and a rollback procedure.
+- Store Supabase secret/service-role keys, database credentials and all other secrets only in Render's protected environment configuration or an approved secret manager. Never commit secrets or put them in frontend-exposed `VITE_*` variables.
+- The backend must verify Supabase access tokens and enforce application permissions. RLS remains an independent database boundary.
+- Notification event eligibility, recipient authorization, content selection, deduplication and delivery initiation must be decided server-side. Browser code is not an authority for sending notifications or selecting recipients. Delivery channels are not yet approved; SMS is excluded from the initial scope.
+
+BroilerOS will use Supabase PostgreSQL. Supabase RLS policies and PostgreSQL grants must be treated as core authorization boundaries, not optional hardening. Any Supabase secret/service-role key bypasses RLS and must remain in trusted server-side code only. Never place it in the React/Vite client bundle. Supabase Auth email/password is the selected initial sign-in method. The backend deployment target is Render, deployed from GitHub. Notification authorization and triggering must be enforced by trusted server-side logic; SMS is out of scope.
 
 BroilerOS will store commercially sensitive farm information, including flock records, expenses, sales, farm locations, user contact details and marketplace enquiries. A compromise could expose private farm operations, enable fraud, corrupt production records or give an attacker administrative control.
 
