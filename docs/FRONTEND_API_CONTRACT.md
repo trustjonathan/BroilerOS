@@ -207,3 +207,81 @@ Phase 1 is complete only when:
 - The implementation map and implementation log point to this contract.
 
 No backend route or database migration should be generated merely from the proposed paths in this document. First reconcile the open decisions with the product owner and the database model.
+
+
+## 10. Follow-up source-level verification: exact farmer method inputs
+
+A second pass against the complete `UserWorkspaceDataSource` declaration confirms the exact signatures:
+
+```ts
+getSnapshot(): Promise<UserWorkspaceSnapshot>;
+updateProfile(profile: FarmerProfile): Promise<void>;
+updatePreferences(preferences: Partial<WorkspacePreferences>): Promise<void>;
+createRecord(record: NewRecord): Promise<void>;
+retryRecord(recordId: string): Promise<void>;
+createBatch(batch: NewBatch): Promise<void>;
+createExpense(expense: NewExpense): Promise<void>;
+createSale(sale: NewSale): Promise<void>;
+createListing(listing: NewListing): Promise<void>;
+createEnquiry(enquiry: NewEnquiry): Promise<void>;
+saveGuide(guideId: string): Promise<void>;
+removeSavedGuide(guideId: string): Promise<void>;
+removeAllSavedGuides(): Promise<void>;
+unblockPerson(personId: string): Promise<void>;
+```
+
+The input types also confirm:
+
+- `NewRecord` contains date, type, detail, quantity, unit, optional sampleCount and optional purchaseAmount. It does **not** contain a batch ID or farm ID.
+- `NewBatch` contains name, placedOn, placementCount, houseId and optional targetSale. It does **not** contain a farm ID.
+- `NewExpense` contains date, category, amount and description. It does **not** contain a farm ID or batch ID.
+- `NewSale` contains date, quantity, unitPrice, totalWeightKg, weightBasis, revenue, buyer and payment. It does **not** contain a farm ID or batch ID.
+- `NewListing` contains title, quantity, price, priceBasis, place, availableOn and averageWeightKg. It does **not** contain an owner farm ID; the server must derive ownership from the authenticated user's authorized farm context.
+- `NewEnquiry` contains listingId, buyerName, contact and message. Sender identity and recipient must be server-derived where the user is authenticated.
+- `updateProfile` accepts a complete `FarmerProfile`, including display fields that currently duplicate farm name/location. The live API must separate account-profile fields from authoritative farm fields and avoid trusting client-supplied identity/email values.
+
+### Consequence for API adapter design
+
+The existing interfaces are not sufficient to select among multiple farms or batches explicitly. The first live adapter must not invent an active-farm or active-batch selection rule.
+
+Before enabling the corresponding writes, choose one of these compatible approaches:
+
+1. **Single-farm first release:** enforce one farm per farmer account in the service/database and resolve the farm from the authenticated account. Batch-dependent records still need a defined batch-selection rule or an interface extension.
+2. **Explicit active context:** add a deliberate selected-farm/selected-batch context to the frontend provider contract and pass the selected resource ID in the request. The server independently verifies access.
+3. **Explicit IDs per command:** extend mutation input types to include the relevant farm and/or batch ID, then authorize those IDs on the server. This is the clearest approach for future multi-farm use, but requires coordinated provider/page updates.
+
+A request path containing `:farmId` does not mean the current method supplies that ID. The live adapter must obtain it through an explicitly approved context or the method contract must be extended. Never infer it from a list's first element or from whichever batch happens to be active.
+
+For `retryRecord(recordId)`, the adapter can use a record-ID route and let the server load the record's farm/batch scope before authorizing the retry. The client does not need to supply a farm ID for that lookup, and the server must not treat possession of the record ID as permission.
+
+### Demo behavior requiring special caution
+
+The demo implementation contains selection and normalization behavior that is not part of the TypeScript input contract:
+
+- It selects an active batch for some record operations.
+- It normalizes weight from grams to kilograms.
+- It may create a feed expense as part of a feed-purchase record.
+- It updates flock counts and may complete a batch/release a house after a sale.
+
+These behaviors must be verified in the full demo implementation and approved as domain rules before being reproduced by the live API. They are not authorization rules and must not be treated as authoritative business policy solely because the preview currently does them.
+
+## 11. Phase 1 reconciliation status
+
+**Status: contract inventory and proposed API mapping documented; Phase 1 remains open.**
+
+Completed:
+- Exact farmer data-source method signatures and mutation input shapes inspected.
+- Admin data-source method inventory inspected.
+- Proposed resource-oriented API boundary documented.
+- Authentication, authorization, privacy and integrity requirements attached to the proposed operations.
+- Contract gaps and implementation gates recorded.
+
+Still required:
+- Decide one-farm versus multi-farm account behavior and whether farms support multiple users.
+- Decide how a user selects the farm and batch for mutations; do not infer this from the current single-farm demo snapshot.
+- Reconcile marketplace buyer/enquiry behavior and public listing projection.
+- Approve the admin permission matrix and support-access workflow.
+- Approve the first-release domain operations and their transaction/idempotency boundaries.
+- Reconcile these decisions with the logical database model before producing domain migrations.
+
+No production API routes, SQL migrations or backend code have been created by this audit.
