@@ -147,6 +147,16 @@ This document is updated as implementation decisions and code change.
 - `docs/BACKEND_STRUCTURE_AND_AUTH_FLOW.md` — proposed directory tree, file responsibilities, exact authentication-to-database request path, API organization and test matrix.
 - `docs/ARCHITECTURE.md` — current frontend shape and selected future system boundary.
 
+### Adopted session lifetime policy — 2026-12-08
+
+- Farmers should normally sign in once and remain signed in across browser closes and device restarts.
+- Persistent server-managed cookie; 90-day inactivity expiry with renewal on valid activity; 180-day absolute maximum age from original sign-in.
+- Sessions are device-specific and revocable. Logout and approved password/account-security events revoke sessions.
+- High-risk actions may require fresh authentication; routine farm work should not cause repeated login prompts.
+- Detailed requirements recorded in `docs/BACKEND_STRUCTURE_AND_AUTH_FLOW.md` section 3.1.1 and summarized in the security architecture and backend roadmap.
+
+**Status:** Product policy adopted and documented. No cookie/session implementation or tests have been completed.
+
 ### Still not implemented
 
 No backend package, Fastify server, Supabase project/schema, authentication cookie, API route, database migration or production RLS policy has been created/applied. The documents are blueprints, not implementation evidence.
