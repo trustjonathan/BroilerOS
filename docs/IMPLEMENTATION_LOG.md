@@ -12,7 +12,7 @@ This document is updated as implementation decisions and code change.
 
 ## Milestone 0 — Application foundation
 
-**Status:** Implemented in branch `feat/app-foundation`; local build verification still required.
+**Status:** Implemented and verified. The frontend workspace preview is recorded in Milestone 1.
 
 ### Delivered
 
@@ -31,7 +31,14 @@ This document is updated as implementation decisions and code change.
 | --- | --- |
 | `index.html` | Browser document shell and app mount element |
 | `src/main.tsx` | React entry point; installs i18n provider and router |
-| `src/App.tsx` | Header, navigation, language switcher, routes, placeholder pages |
+| `src/App.tsx` | Responsive workspace shell, navigation, language switcher and routes |
+| `src/components/` | Searchable combobox, icons and local preview forms |
+| `src/pages/WorkspacePages.tsx` | Dashboard, farm, records, money, knowledge and marketplace screens |
+| `src/pages/ProfilePages.tsx` | Profile, settings, data, privacy and saved-guide screens |
+| `src/data/workspace.ts` | Farmer domain models, typed data-source contract and in-memory demo adapter |
+| `src/data/WorkspaceDataProvider.tsx` | Injectable farmer source provider and load/refresh state |
+| `src/data/admin.ts` | Admin domain models, typed data-source contract and in-memory demo adapter |
+| `src/data/AdminDataProvider.tsx` | Injectable admin source provider and loading/error state |
 | `src/i18n/index.ts` | Translation initialization, supported language type, preference persistence |
 | `src/i18n/locales/en.json` | English interface strings |
 | `src/i18n/locales/lg.json` | Initial Luganda interface strings |
@@ -39,33 +46,84 @@ This document is updated as implementation decisions and code change.
 | `vite.config.ts` | Vite, React, and PWA configuration |
 | `package.json` | Dependencies and development scripts |
 
-### Verification still required
+### Verification
 
-Run locally after cloning:
-
-```bash
-npm install
-npm run typecheck
-npm run build
-npm run dev
-```
-
-Check that:
-1. Home page loads at the Vite local URL.
-2. Dashboard route opens.
-3. Switching English/Luganda changes visible interface text.
-4. Refreshing retains the chosen language.
-5. Production build succeeds.
-6. Browser application manifest is available in production preview.
+- `npm run typecheck` — passed.
+- `npm run build` — passed.
+- English/Luganda translation-key parity check — passed (295 keys in each locale).
+- Production preview smoke check — all workspace routes and the generated PWA manifest returned HTTP 200.
 
 ### Known limitations
 
-- No API, database, authentication, farm records, or calculations yet.
-- Dashboard is deliberately a placeholder.
+- No API, database, authentication, or authoritative farm calculations.
 - Luganda translations are first drafts and require review by fluent speakers and broiler farmers before production.
 - PWA manifest is configured; offline data entry and sync are not implemented.
 - Font stylesheet currently references Google Fonts; self-host or provide a system-font fallback for deployments where external font access is unavailable.
 
+## Milestone 1 — Responsive frontend workspace preview
+
+**Status:** Implemented; frontend only.
+
+### Delivered
+
+- Responsive workspace shell with desktop sidebar and mobile bottom navigation.
+- Dashboard, farm/house/batch, records, money, knowledge, marketplace and inbox preview screens.
+- Profile overview, edit, settings, data/storage, privacy/safety, and saved-guide screens, including local theme and preference controls.
+- Separate admin preview shell with overview, platform health, users/farms, marketplace moderation, knowledge review, and audit/access screens; admin routes are not protected or connected to roles or backend services.
+- Local admin interactions for sample farm search/filtering, reason-gated support and moderation previews, knowledge review gates, and downloadable sample CSV exports.
+- Searchable combobox with grouped options, keyboard navigation, empty state and accessible listbox semantics.
+- Record, batch, expense, sale, listing and enquiry preview forms. No form submits to a server or persists after reload.
+- Clearly labelled illustrative figures and six marketplace listings, with search and buyer filters; knowledge content remains unpublished until sources and review details are available.
+- English and Luganda UI strings kept in sync.
+- Admin routes now use an injectable `AdminDataSource`; the default demo adapter centralizes sample data and keeps preview mutations in memory.
+- Admin chart series, report tabs and decisions, guide review counts and assignments, audit labels, data requests, and failure/loading states are backed by the same typed provider boundary.
+
+### Known limitations
+
+- Demo data is illustrative; it is not user or farm data. Admin preview mutations are not persisted.
+- User actions update a shared in-memory workspace snapshot, so dashboard, farm, records, money, profile, and marketplace screens stay consistent within the current session. Reloading resets those changes.
+- No preview action is persisted, actually synchronized, published, or sent to another user. Financial totals are calculated from illustrative session entries only.
+- Admin figures and audit entries are illustrative. Admin decisions only affect local preview state; authentication, authorization, audit persistence, and data-request execution are not implemented.
+- Authentication, backend, database, actual offline capture, authoritative calculations, reviewed knowledge articles and live buyer messaging remain unimplemented.
+
+## Admin data boundary and screen parity
+
+**Status:** Implemented as a frontend-only contract; no backend is connected.
+
+### Delivered
+
+- Typed `AdminDataSource` contracts and domain models in `src/data/admin.ts`.
+- `AdminDataProvider` injection boundary with an explicit demo adapter as the default.
+- Admin page loading, retry, and action-error states; chart series and route-specific list/action state are sourced through the provider.
+- English and Luganda labels for the admin workflow, including status and audit-action mappings.
+- Documentation for replacing the demo adapter with a future API implementation.
+
+### Constraints
+
+- The demo adapter is in-memory only. Its actions are previews and do not provide authorization, permanent audit history, or real backend effects.
+- API DTO mapping, authentication, and authorization remain future work; the provider is not a security boundary.
+
+## Milestone 2 — Farmer workspace data boundary
+
+**Status:** Implemented as a frontend-only contract; no backend is connected.
+
+### Delivered
+
+- Typed `UserWorkspaceDataSource` contract and farmer domain models in `src/data/workspace.ts`.
+- `WorkspaceDataProvider` injection boundary with a shared in-memory demo adapter.
+- User screens now read a common snapshot and call source actions instead of using page-local fixture state.
+- Record, batch, expense, sale, listing, enquiry, profile, preference, saved-guide, and local-record status flows update or reload from that source.
+- Dashboard and money calculations, profile metrics, marketplace scope, and data exports derive from loaded snapshot data.
+- Loading, retry, action-error, and refresh-error states are surfaced; preview-only integrations are labeled and unavailable actions do not claim remote effects.
+- English and Luganda translation keys updated for session-preview behavior.
+
+### Constraints
+
+- The demo adapter is in-memory only. Reloading the page resets mutations; this is not browser persistence or offline storage.
+- Sample rows are not presented as successfully synced. Record retry is disabled in demo mode.
+- No API, authentication, authorization, authoritative farm calculations, payment processing, listing publication, or buyer messaging is implemented.
+- Knowledge stays empty until verified guide data is supplied; saved guides therefore have no seeded content.
+
 ## Next milestone
 
-Build the first real farmer workflow: create a farm and a broiler flock/batch, record initial placement details, and view a small flock summary. Confirm the exact fields with farmers before designing database tables or business calculations.
+Validate the farmer domain fields and workflows with farmers before selecting a backend or defining permanent storage. When that work is approved, implement an API adapter behind `UserWorkspaceDataSource` and keep authentication, authorization, and server-side validation as separate requirements.
