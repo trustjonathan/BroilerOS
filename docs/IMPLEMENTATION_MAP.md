@@ -253,25 +253,25 @@ For every phase:
 **Read first:**
 - [Backend Roadmap — farm/batch scope and sequence](./BACKEND_ROADMAP.md)
 - [Database Workflow — farm, house and batch model](./DATABASE_WORKFLOW.md)
+- [Farm and House Setup Specification — approved fields and lifecycle](./FARM_SETUP_SPECIFICATION.md)
 - [Backend Structure — module/service/repository responsibilities](./BACKEND_STRUCTURE_AND_AUTH_FLOW.md)
 
 **Actions:**
-1. Use [Farm and House Setup Specification](./FARM_SETUP_SPECIFICATION.md) as the approved field and workflow baseline; translate it into reviewed request/response schemas.
-2. Implement farm list/create/select and house list/create operations needed by onboarding and current screens.
+1. Translate the approved farm/house specification into reviewed request/response schemas.
+2. Implement farm list/create/select, archive/restore and house list/create/update/archive/restore operations.
 3. Keep farm creation and house creation separate; support zero-house farms and safe retries.
-3. Implement batch creation and permitted status/lifecycle transitions.
-4. Enforce owner-only farm access in service logic and RLS.
-5. Prevent invalid cross-farm house/batch relationships with database constraints.
+4. Enforce owner-only farm access in service logic and RLS; validate the device-local active-farm selector on every request.
+5. Prevent invalid cross-farm house/batch relationships and enforce one active batch per house with a concurrency-safe PostgreSQL constraint.
 6. Define server-owned identifiers, timestamps and audit fields.
-7. Add tests for valid workflows, invalid input, duplicate/conflicting operations and access boundaries.
+7. Add tests for valid workflows, invalid input, archive restrictions, concurrent batch creation, duplicate/conflicting operations and access boundaries.
 
 **Exit evidence:**
 - Farm, house and batch data survives reload and a new authenticated session.
+- Farmers can archive/restore farms and houses only under the approved lifecycle rules; history remains intact.
+- Concurrent attempts cannot create two active batches in one house.
 - Users cannot attach a batch to another farm's house.
 - API validation and database constraints reject invalid relationships.
 - Existing farm screens can be populated from authoritative API data without redesign.
-
----
 
 ## Phase 7 — Implement flock records and authoritative production calculations
 
@@ -595,7 +595,7 @@ Keep the status labels precise:
 
 ## 5. Immediate next step
 
-The farmer onboarding and guided-tour specification is documented in [Farmer Onboarding and Guided Product Tour](./ONBOARDING_AND_PRODUCT_TOUR.md), and the first-release farm/house fields and workflow are settled in [Farm and House Setup Specification](./FARM_SETUP_SPECIFICATION.md). The next design gate is to reconcile these approved contracts with the database model, administrative-unit import, auth/session and multi-farm provider context. Do not begin onboarding UI until those dependencies are implemented and tested.
+The farmer onboarding and guided-tour specification is documented in [Farmer Onboarding and Guided Product Tour](./ONBOARDING_AND_PRODUCT_TOUR.md), and first-release farm, house and batch lifecycle rules are settled in [Farm and House Setup Specification](./FARM_SETUP_SPECIFICATION.md). The next work is backend foundation and database implementation in the approved phase order, including administrative-unit data import, owner-only RLS, farm/house lifecycle operations and the concurrency-safe one-active-batch constraint. Onboarding UI remains gated on working auth/session, farm creation and farm-scoped provider behavior.
 
 Start at **Phase 0**, not at authentication or database feature coding. Once the local repository baseline is confirmed, continue the existing phase gates. Do not jump directly into onboarding UI code: authentication, farm ownership, farm creation and farm-scoped context must be reliable first.
 
