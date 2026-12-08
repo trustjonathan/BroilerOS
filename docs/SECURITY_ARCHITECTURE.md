@@ -4,13 +4,15 @@
 **Repository:** `trustjonathan/BroilerOS`  
 **Last reviewed:** 2026-12-08  
 **Related documents:** [Backend Roadmap](./BACKEND_ROADMAP.md) · [Database Workflow](./DATABASE_WORKFLOW.md)  
-**Scope:** Backend, database, authentication, authorization, admin operations, PWA data handling and production operations.
+**Scope:** Supabase PostgreSQL, RLS, authentication integration, authorization, admin operations, PWA data handling and production operations.
 
-> This document defines the security properties the backend must satisfy. It does not claim that BroilerOS currently has a production backend, database, authentication system or security controls. The current repository is a frontend preview using demo data providers. No SQL injection vulnerability is asserted in the current application because no application database/query layer has been implemented yet.
+> This document defines the security properties the backend must satisfy. It does not claim that BroilerOS currently has a production backend, database, authentication system or security controls. The current repository is a frontend preview using demo data providers. Supabase has been selected as the managed PostgreSQL service, but no production Supabase schema, RLS policies or authentication flow are asserted to be implemented. No SQL injection vulnerability is asserted in the current application because no application database/query layer has been implemented yet.
 
 ---
 
 ## 1. Security objectives and non-negotiable rules
+
+BroilerOS will use Supabase PostgreSQL. Supabase RLS policies and PostgreSQL grants must be treated as core authorization boundaries, not optional hardening. Any Supabase secret/service-role key bypasses RLS and must remain in trusted server-side code only. Never place it in the React/Vite client bundle. Supabase Auth is the proposed integrated identity provider; its adoption and sign-in method still need explicit confirmation.
 
 BroilerOS will store commercially sensitive farm information, including flock records, expenses, sales, farm locations, user contact details and marketplace enquiries. A compromise could expose private farm operations, enable fraud, corrupt production records or give an attacker administrative control.
 
