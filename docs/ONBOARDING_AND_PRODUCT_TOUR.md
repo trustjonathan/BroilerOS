@@ -99,12 +99,7 @@ Security requirements:
 
 **Goal:** create the first farm as a distinct owned workspace. One account may own multiple farms.
 
-Minimum proposed first-farm fields:
-- Farm name (required).
-- District (required).
-- Region (required; selection list must use an agreed Uganda administrative dataset rather than hard-coded guesses).
-- Optional short farm description.
-- Optional phone/contact display information, with an explanation of privacy and marketplace use.
+**Approved first-farm fields:** farm name (required), district/city (required), optional sub-county/division/town council, optional parish/ward, optional village/cell, and optional short description (maximum 500 characters). Region/sub-region are derived from the selected district/city using a maintained UBOS administrative-unit dataset. Account phone details are not duplicated into farm setup; public contact sharing remains a separate consent-controlled preference. See [Farm and House Setup Specification](./FARM_SETUP_SPECIFICATION.md) for exact field validation and source handling.
 
 Do not require:
 - House count or house details before a farmer can create the farm. **Approved decision: a farm may be created with zero houses.** House creation is an optional next step, not a farm-creation prerequisite.
@@ -121,9 +116,11 @@ After creation:
 
 **Approved decision:** a farm may initially have zero houses. The farmer can complete farm creation and enter the workspace immediately, then add houses later. A batch must not be created until a valid house exists if the final batch-to-house relationship requires one; the UI must explain this prerequisite rather than create a placeholder house.
 
-**Open decisions before implementation:** exact region/district dataset and cascading behavior; whether farm names must be unique per owner; farm archive/deletion; ownership transfer; whether optional contact details are public, private or consent-controlled.
+**Resolved for first-release setup:** required and optional farm fields, Uganda administrative-unit hierarchy, derived region, and separate house-creation workflow are defined in [Farm and House Setup Specification](./FARM_SETUP_SPECIFICATION.md). Farm archive/deletion, ownership transfer, active-farm persistence across devices, and later public-contact policy remain separate decisions.
 
 ### Stage D — Farm setup checklist
+
+The approved house workflow is separate from farm creation: after the farm exists, the farmer may add a house immediately or defer it. House creation asks for a required house name and optional planned bird capacity; the farmer can add houses one at a time. See [Farm and House Setup Specification](./FARM_SETUP_SPECIFICATION.md).
 
 After the farm exists, show a dismissible checklist. It is guidance, not a hard gate:
 
