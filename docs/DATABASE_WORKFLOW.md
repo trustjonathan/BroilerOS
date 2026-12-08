@@ -1375,7 +1375,7 @@ The data-access client and migration tooling are selected. Do not write producti
 ### Phase 2 — Architecture decisions
 
 - Select database engine and hosting.
-- Select backend runtime/framework and data-access layer.
+- Implement the selected Fastify backend and `@supabase/supabase-js` request-scoped data-access pattern.
 - Select authentication/session model.
 - Decide whether PostgreSQL RLS is the chosen enforcement mechanism.
 - Decide owner-only vs shared-farm access.
