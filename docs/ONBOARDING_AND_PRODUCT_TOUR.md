@@ -77,7 +77,9 @@ For a new farmer:
 1. Enter name, email and password.
 2. Submit registration.
 3. Show a clear email-verification-required screen.
-4. Explain that the verification link expires after 24 hours.
+4. Explain the verified link expiry configured for the active environment. The
+   adopted target is 24 hours, but do not claim that Supabase enforces this
+   until the local and hosted behavior has been inspected and tested.
 5. Provide a resend action with rate limits and a safe confirmation message.
 6. After successful verification, establish the approved persistent session and continue to farm setup.
 

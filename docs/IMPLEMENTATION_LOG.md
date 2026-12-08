@@ -174,7 +174,7 @@ Review and approve the remaining account lifecycle, farm ownership/membership an
 - Farmers may self-register without an invitation.
 - Administrator accounts are invitation-only; public registration cannot assign administrator privileges.
 - Email verification is mandatory before private farm functionality.
-- Verification links expire after 24 hours.
+- The adopted verification-link target is 24 hours; effective local and hosted expiry remains unverified.
 - Successful verification automatically establishes the persistent server-managed BFF session.
 - Unverified users may access public information but cannot create farms or access private farm records.
 - Password recovery uses email only; SMS is excluded.
@@ -191,7 +191,7 @@ Review and approve the remaining account lifecycle, farm ownership/membership an
 
 ### Still not implemented
 
-No registration endpoint, invitation workflow, email template, Supabase Auth setting, verification callback, session cookie, password recovery endpoint, email-change flow, database policy or automated test has been created or configured as part of this documentation update. The 24-hour link expiry and automatic session establishment must be verified against the actual Supabase configuration and selected Fastify cookie/session adapter before release.
+No registration endpoint, invitation workflow, email template, Supabase Auth setting, verification callback, session cookie, password recovery endpoint, email-change flow, database policy or automated test has been created or configured as part of this documentation update. The adopted 24-hour target, effective provider expiry, and automatic session establishment must be verified against the actual Supabase configuration and opaque-cookie registry design before release.
 
 
 
@@ -559,6 +559,35 @@ Use Node `22.23.5`, then run backend typecheck, tests and build again. Re-run th
 - Added [Phase 4 — Authentication and Sessions](./PHASE_4_AUTHENTICATION_AND_SESSIONS.md), based on the current BroilerOS source tree and official Supabase/Fastify documentation.
 - Confirmed the repository currently has a health-only Fastify 5 backend and demo-only React 19 frontend; no auth routes, Supabase JS dependency, cookie/session/CORS/CSRF/rate-limit plugins, auth configuration, or application migrations exist.
 - Documented that Supabase Auth owns password hashing, that session timeout settings are checked on refresh and require a Pro-or-higher hosted plan, that refresh tokens rotate, and that Supabase's default SSR cookie approach stores provider tokens in cookies and does not satisfy the current strict no-browser-token requirement as-is.
-- Recommended resolving the opaque-cookie/server-side session-store design, origins, reset semantics, admin MFA/permissions, and device-management scope before implementation.
+- Recommended resolving the opaque-cookie/server-side session-store design,
+  origins, admin MFA/permissions, and device-management scope before
+  implementation. The adopted password-reset requirement is to revoke all
+  BroilerOS sessions after a successful reset and require fresh sign-in; the
+  proposed pre-update revocation order remains unapproved.
 - Identified stale policy statements and application-side Argon2id recommendations in older security/database documents for reconciliation before coding. The Phase 3 closure record and Supabase configuration were not changed for this planning task.
+- Preserved 24 hours as the adopted email-token requirement without choosing the final expiry. Supabase references conflict: the JavaScript Auth reference cited in review reports 24 hours, while the current CLI configuration and passwordless guide state 3,600 seconds/one hour. The local config has no `auth` section, and no hosted project is linked; effective values remain unverified.
+- Added a plan to inspect non-secret local and hosted expiry values and test before/after boundaries independently for confirmation, recovery, email changes, invitations, and numeric OTP templates. No configuration or email flow was changed or tested.
+- Specified a 32-byte opaque cookie identifier stored only as a hash; encrypted, key-versioned provider tokens; a restricted PostgreSQL runtime role; retention and restore handling; and why PostgreSQL is preferred over Redis initially.
+- Added serialized refresh leases, generation checks, atomic local persistence, and fail-closed handling for remote-success/local-write failures, ambiguous outcomes, and outages.
+- Specified scanner-safe GET/POST callbacks, exact Supabase sign-out scopes/API calls, separate local/provider revocation, per-request session/JWT/account checks, and coalesced activity updates.
+- Recommended mandatory TOTP MFA before initial administrator access, with invitation-only role assignment, AAL2 enforcement, and an approved lost-device/break-glass procedure.
+- At the time this plan was first recorded, older security and database documents remained unchanged; the follow-up documentation reconciliation below updates the identified policy, password-ownership, and token-storage passages without changing application or database configuration.
+- Closed the refresh/logout race in the plan: token writes require an active, unrevoked row plus matching generation, lease owner, fence, and deadline. Credentials returned after revocation go to the encrypted provider-revocation outbox and are never allowed to reactivate the BroilerOS session.
+- Defined unique refresh lease owners, monotonic fencing, bounded request/lease timing, no takeover while a request may be in flight, and an `outcome_unknown` path that prefers reauthentication over replay.
+- Added the production ES256 signing-key requirement, project JWKS retrieval/cache/rotation and outage behavior, mandatory JWT claims, and a prohibition on Supabase client auto-refresh or session persistence outside the coordinator.
+- Added a database-restore runbook using an auth maintenance gate and recovery generation, pre-traffic invalidation, per-instance verification, and explicit incident-command clearance.
+- Defined the private account-security projection and its trusted update/reconciliation paths through Supabase Auth responses and server-only Auth APIs, without querying internal identity tables or trusting user metadata.
+- Added focused acceptance cases for refresh/revocation races, uncertain leases, signing-key rotation and outages, disabled client auto-refresh, restore drills, and account-state reconciliation. The adopted 24-hour email-token requirement and unresolved device-management choice remain unchanged.
+- Added natural-expiry cleanup: deadline checks deny access immediately, a sweeper atomically expires sessions and queues encrypted provider credentials, and provider revocation retries cannot restore BroilerOS access.
+- Made a local and hosted runtime-role privilege test matrix a prerequisite, covering unrelated data, DDL, migration schema, RLS bypass, PostgREST exposure, and cross-user sessions.
+- Documented that pre-update password-reset revocation is a security-first proposal, not an adopted policy; approval is required because a rejected update would still log out every device. The adopted requirement remains revocation after a successful reset.
+- Specified process-restart handling for a lost rotated token: mark the session unusable, do not replay the old refresh token, log only redacted operational metadata, and alert if provider revocation remains unresolved.
 - No application code, dependencies, migrations, Supabase configuration, Docker state, or database state were changed. No auth behavior has been implemented or verified in this repository.
+
+### Phase 4 documentation reconciliation
+
+- Expanded the Phase 4 plan with a 14-stage implementation sequence, stage evidence and stop conditions, and explicit status/consequences for all seven approval gates.
+- Corrected the reset flow to the adopted order: revoke BroilerOS sessions only after confirmed password-reset success; preserve sessions on definitive update failure; keep pre-update revocation unapproved; and retain ambiguous-update/local-revocation recovery as a blocker.
+- Reconciled the backend flow, security architecture, database workflow, backend roadmap, onboarding guidance, and implementation map with the opaque-cookie/private-registry design and adopted account lifecycle.
+- Kept the 24-hour email-token target unchanged while clarifying that local and hosted effective expiry is unverified and must be inspected/tested across confirmation, recovery, email changes, and invitations.
+- No source code, dependencies, migrations, Supabase configuration, Docker state, database state, or deployment configuration were changed. Authentication remains unimplemented; only documentation consistency was updated.

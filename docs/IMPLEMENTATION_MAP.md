@@ -43,8 +43,8 @@ For every phase:
 - Use TypeScript, Node.js, Fastify, Supabase Auth email/password, Supabase PostgreSQL, Supabase CLI migrations and Render hosting as already selected.
 - Begin with a modular monolith, not microservices.
 - The PWA calls the Fastify API. It must not access private application tables directly through Supabase.
-- Use server-managed persistent sessions. Adopted farmer policy: 90-day rolling inactivity expiry, 180-day absolute maximum age, per-device revocation, and revocation on logout/password reset and relevant security events.
-- Farmer self-registration is allowed; administrator accounts are invitation-only. Email verification is mandatory before private farm functionality; verification links expire after 24 hours. Successful verification should establish the persistent session, subject to verification against the selected implementation.
+- Use server-managed persistent sessions. Adopted farmer policy: 90-day rolling inactivity expiry and 180-day absolute maximum age. Current-device logout and post-success password-reset revocation are required; selected-device revocation and logout-all remain undecided.
+- Farmer self-registration is allowed; administrator accounts are invitation-only. Email verification is mandatory before private farm functionality. The adopted verification-link target is 24 hours, but effective local/hosted Supabase expiry remains unverified. Successful verification should establish the persistent session, subject to verification against the selected implementation.
 - No SMS. Do not add SMS providers, SMS costs, or SMS delivery paths.
 - Do not invent poultry thresholds, vaccination schedules, financial/accounting formulas, geographic datasets, or marketplace rules. Capture unresolved domain rules and obtain approval before making them authoritative.
 - Do not claim that preview actions are live, persistent, delivered, published, or paid unless the relevant server-side operation has succeeded.
@@ -201,29 +201,25 @@ For every phase:
 - [Database Workflow — identity and roles](./DATABASE_WORKFLOW.md)
 
 **Actions:**
-1. Resolve the Phase 4 plan's approval gates, reconcile conflicting documentation, and select exact Fastify-compatible package versions. The token-bearing `@supabase/ssr` cookie design does not meet the current no-browser-token requirement as-is.
-2. Prove the selected opaque-cookie/server-side-session design in a small isolated test: persistence, secure flags, expiry, refresh-token rotation, logout and revocation.
-3. Define exact frontend/backend origins and the credentialed CORS policy.
-4. Implement CSRF protection for state-changing cookie-authenticated requests.
-5. Implement Supabase Auth email/password registration, sign-in, sign-out and password recovery.
-6. Enforce mandatory email verification before private farm functionality.
-7. Enforce 24-hour verification-link expiry and automatic persistent session establishment after successful verification, subject to actual Supabase behavior.
-8. Implement the adopted 90-day rolling inactivity and 180-day absolute session lifetime, including server-side enforcement.
-9. Implement device/session revocation and password-reset revocation.
-10. Ensure public registration cannot grant administrator privileges. Admin access remains invitation-only and server-controlled.
-11. Return generic password-recovery responses that do not reveal whether an account exists.
-12. Test all flows against real Supabase configuration in a non-production project.
+1. Follow the [14-stage implementation sequence](./PHASE_4_AUTHENTICATION_AND_SESSIONS.md#9-implementation-sequence-and-exit-criteria); resolve or explicitly retain each approval gate before implementing dependent behavior.
+2. Keep the opaque cookie plus private durable session registry as the selected direction. The browser receives no provider tokens; all refreshes use the fenced coordinator.
+3. Before production, select and test the actual PostgreSQL runtime role/connection, encrypted token outbox, refresh/revocation recovery, restore procedure, JWT signing, and hosting origins.
+4. Inspect and test the effective local and hosted email-token expiry separately for confirmation, recovery, email changes and invitations. Preserve 24 hours as the adopted target until the owner changes it.
+5. Implement current-device logout and revoke BroilerOS sessions only after confirmed password-reset success. Preserve sessions after a definitive failed password update. Do not implement pre-update revocation without explicit owner approval.
+6. Expose selected-device revocation/logout-all only if approved. Enable administrator invitation and TOTP only after permissions and lost-device recovery are approved.
 
 **Exit evidence:**
-- Tests demonstrate registration, verification, login, logout and recovery.
+- Tests demonstrate registration, verification, login, logout and recovery with the approved error/recovery behavior.
 - Unverified accounts cannot access private farm endpoints even if they bypass the UI.
 - Cookies are HttpOnly, Secure in production and use the approved SameSite policy.
 - Browser JavaScript cannot read Supabase access/refresh tokens.
 - CSRF and exact-origin CORS tests pass.
-- Rolling and absolute expiry, refresh and revocation are tested.
+- Rolling and absolute expiry, serialized refresh, provider-revocation outbox, refresh/revocation races and restore behavior are tested.
+- Successful password reset revokes every BroilerOS session and requires fresh sign-in; definitive failure preserves sessions; provider revocation is tracked separately.
 - Admin role cannot be self-selected or assigned through public registration.
+- Admin routes enforce verified AAL2; invitation, TOTP enrollment/challenge, and approved factor-recovery flows are tested.
 
-**Stop condition:** If the cookie adapter, refresh behavior, or Supabase verification flow does not meet the policy, pause and resolve the design before building protected modules.
+**Stop condition:** If any required approval, privilege/security test, opaque-cookie/session-registry test, refresh/revocation recovery test, or Supabase verification flow fails, pause before building protected modules.
 
 ---
 
@@ -549,7 +545,10 @@ These items must not slip into implementation simply because a screen or placeho
 | Financial/accounting formulas | Must not be inferred from preview totals | Approve explicit formulas, units, rounding and correction rules |
 | Admin permission matrix | Still open | Approve role-by-role permissions before admin release |
 | Farm ownership/membership model | Still open | Approve data model before farm-scoped APIs |
-| Session cookie adapter/package | Still open technical choice | Compatibility proof and security tests before auth implementation |
+| PostgreSQL session-store role/connection and retention | Proposed, owner approval and privilege proof pending | Approve the role/connection, retention/coalescing and restore policy; pass local and hosted privilege matrix and independent security review |
+| Cookie/security plugin versions | Exact compatible versions not selected | Pin and test Fastify-compatible versions; cookie contains only the opaque identifier |
+| Production JWT signing | ES256/JWKS recommended; hosted project not configured or verified | Configure actual hosted project and test key discovery, rotation, required claims and revocation behavior |
+| Password-reset failure recovery | Post-success revocation adopted; ambiguous/local-failure recovery open; pre-update revocation unapproved | Approve and test fail-closed reconciliation before enabling reset; do not revoke before update without explicit approval |
 
 ---
 

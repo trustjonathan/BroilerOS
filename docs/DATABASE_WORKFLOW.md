@@ -593,14 +593,22 @@ Authentication is the process of establishing the identity making a request. Aut
 7. Session is issued securely after the required checks.
 8. Audit/security event is recorded without storing credentials.
 
-Supabase Auth email/password is selected as the initial sign-in method. Email verification and password-recovery policy remain to be finalized. Do not add SMS or phone OTP.
+Supabase Auth email/password is selected as the identity provider. Farmers
+self-register, verified email is required before private farm APIs, recovery is
+email-only with generic responses, and successful password reset revokes
+BroilerOS sessions. The adopted email-link target is 24 hours, but effective
+local/hosted expiry remains unverified. Follow the [Phase 4 plan](./PHASE_4_AUTHENTICATION_AND_SESSIONS.md)
+for the complete callback and approval-gate requirements. Do not add SMS or
+phone OTP.
 
 ### 5.2 Sign-in
 
 1. PWA sends email/password over HTTPS to `POST /api/v1/auth/login`.
 2. Fastify validates input and rate-limits the request.
 3. Auth service calls Supabase Auth email/password and applies the approved account verification/status rules.
-4. Backend stores the returned Supabase session in a server-managed HttpOnly, Secure, SameSite cookie using the approved cookie storage adapter.
+4. Backend stores Supabase provider credentials encrypted in the private
+   session registry and sets only a random opaque identifier in the host-only
+   HttpOnly, Secure, SameSite cookie.
 5. Browser receives no access/refresh tokens in JSON; subsequent PWA requests send the cookie to Fastify.
 6. Fastify resolves and verifies the session, then derives identity from the verified Supabase user.
 7. Farmer workspace data is fetched only after farm/resource authorization succeeds.
@@ -609,25 +617,35 @@ Never accept `userId`, `role`, `farmId` or `isAdmin` in the sign-in response as 
 
 ### 5.3 Sign-out, expiry and revocation
 
-1. Sign out the current Supabase session using the approved local-session scope.
-2. Clear all session cookie chunks using matching cookie attributes.
-3. Clear private in-memory workspace state.
-4. Clear any user-scoped local/offline data according to the offline policy.
-5. Ensure another account on the same device cannot see the previous account's data.
-6. Reject the old session on the next API call.
+1. Revoke the current BroilerOS registry row first and durably queue encrypted
+   provider credentials for revocation.
+2. Attempt provider-session revocation with explicit local scope; report
+   provider revocation separately from immediate BroilerOS denial.
+3. Clear the opaque session cookie using matching attributes.
+4. Clear private in-memory workspace state.
+5. Clear any user-scoped local/offline data according to the offline policy.
+6. Ensure another account on the same device cannot see the previous account's data.
+7. Reject the old session on the next API call.
 
 Revoke sessions after account disable, password recovery/change where policy requires, suspected compromise and admin privilege revocation.
 
-### 5.4 Password/recovery workflow if password auth is selected
+### 5.4 Password/recovery workflow
 
-- Use a maintained password hashing algorithm such as Argon2id with reviewed parameters.
-- Never store plaintext or reversible passwords.
-- Recovery tokens must be random, single-use, time-limited and stored as hashes/references where appropriate.
+- Supabase Auth owns password storage, hashing and verification. Do not add an
+  application password hash or parallel password system.
+- Recovery tokens must be random, single-use and time-limited; keep any
+  callback credential server-side and follow the scanner-safe callback in the
+  Phase 4 plan.
 - Use generic responses that do not disclose whether an account exists.
 - Rate-limit recovery and sign-in.
 - Do not log passwords or recovery tokens.
-- Revoke relevant sessions after successful recovery.
-- Do not select a recovery delivery channel until the sign-in method and operational cost are approved.
+- After a confirmed successful password reset, revoke BroilerOS sessions and
+  require fresh sign-in. A definitive failed update preserves existing
+  sessions; ambiguous outcomes and local-revocation failures must follow the
+  approved fail-closed recovery path.
+- The adopted verification-link target is 24 hours; inspect and test the
+  effective local and hosted values across confirmation, recovery, email
+  changes and invitations before claiming provider enforcement.
 
 ### 5.5 Admin authentication
 
@@ -1198,12 +1216,15 @@ Rules:
 
 ### 9.1 Selected data-access implementation
 
-**Decision:** use `@supabase/supabase-js` in the Fastify backend. Do not add an ORM or a second SQL query builder to the initial implementation. The PWA uses the cookie-based BFF session described in [Backend Structure and Authentication-to-Database Request Flow](./BACKEND_STRUCTURE_AND_AUTH_FLOW.md); it never sends a Supabase access token directly.
+**Decision:** use `@supabase/supabase-js` in the Fastify backend. Do not add an ORM or a second SQL query builder to the initial implementation. The PWA uses the opaque-cookie BFF session described in [Backend Structure and Authentication-to-Database Request Flow](./BACKEND_STRUCTURE_AND_AUTH_FLOW.md); it never sends a Supabase access token directly.
 
 Request flow for ordinary farmer data:
 
 1. The PWA sends an HTTPS request to Fastify with its HttpOnly session cookie and, for state-changing requests, the required CSRF token/header.
-2. A Fastify authentication hook resolves the cookie-backed session using the approved server-side Supabase session adapter. It verifies identity using a supported verified-claims/user method; it does not trust `getSession().user` alone.
+2. A Fastify authentication hook hashes the opaque cookie identifier and
+   resolves the matching active BroilerOS registry row. It validates account
+   status and the provider JWT; provider credentials remain encrypted in the
+   private server-side registry. It does not trust `getSession().user` alone.
 3. After session verification, the hook creates or supplies a request-scoped Supabase client configured with that user's verified access token. Do not share a mutable Authorization header/client between concurrent users.
 4. Route handler validates the request with its TypeBox/JSON Schema.
 5. Service derives the actor from the verified request identity, checks the requested operation and farm/resource permissions, then calls a domain repository.
@@ -1519,7 +1540,7 @@ These items are intentionally unresolved. Do not guess them.
 
 ### Platform and operations
 31. Selected: the PWA calls the Fastify API; Fastify uses request-scoped `@supabase/supabase-js` clients carrying the verified user's JWT for normal operations.
-32. Supabase Auth email/password is selected; decide email verification, password reset policy, rate limits and session lifecycle.
+32. Supabase Auth email/password is selected; farmer verification, email-only recovery, post-success reset revocation, and 90/180-day session lifetimes are adopted. Effective email expiry, reset failure recovery, runtime-role proof, and other Phase 4 approval gates remain open; see the [Phase 4 plan](./PHASE_4_AUTHENTICATION_AND_SESSIONS.md).
 33. Selected: Supabase CLI SQL migrations in `supabase/migrations/`, local CLI development, generated database types and protected hosted migration deployment. CI details remain to be implemented.
 34. PWA offline behavior and local data retention?
 35. Backup frequency, retention and recovery objectives for the selected Supabase plan?
@@ -1558,7 +1579,7 @@ The following account lifecycle policies are approved. They are requirements for
 - Farmers may self-register without an invitation.
 - Administrator accounts are invitation-only. A public registration request must never be able to set an administrator role. Trusted server-side invitation and role-granting workflows are required.
 - Email verification is mandatory before private farm functionality. Unverified users may access public information but cannot create farms or access private farm records.
-- Verification links expire after 24 hours. The configured Supabase Auth expiry and callback behavior must be verified.
+- The adopted verification-link target is 24 hours. The effective local and hosted Supabase expiry remains unknown until inspected and tested; do not claim provider enforcement until confirmation, recovery, email-change, and invitation behavior is verified.
 - Successful verification automatically establishes the persistent server-managed Fastify BFF session.
 - Password recovery uses email only; SMS is excluded. A successful password reset revokes existing sessions.
 - Changing an email address requires verification of the new address.
