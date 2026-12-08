@@ -792,6 +792,7 @@ This order minimizes risk and avoids building infrastructure before the domain r
 Keep these documents synchronized:
 
 - `docs/BACKEND_ROADMAP.md` — backend scope, architecture decisions, data/API plan, acceptance gates and unresolved decisions.
+- `docs/SECURITY_ARCHITECTURE.md` — security requirements for database access, SQL injection prevention, authentication, authorization, admin RBAC, audit, PWA privacy and production readiness.
 - `docs/ARCHITECTURE.md` — update the architecture only after stack and deployment decisions are approved; distinguish implemented from proposed components.
 - `docs/IMPLEMENTATION_LOG.md` — record each completed milestone, files changed, commands/tests run, results and remaining limitations.
 - `README.md` — update current status and setup instructions only when the repository actually changes.
