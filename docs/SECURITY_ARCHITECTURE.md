@@ -117,6 +117,8 @@ Supporting services must have explicit boundaries:
 Do not allow browser code to connect directly to the production database.
 
 ### Selected Supabase data-access controls
+See [Backend Structure and Authentication-to-Database Request Flow](./BACKEND_STRUCTURE_AND_AUTH_FLOW.md) for the full folder map, cookie-based BFF session lifecycle, CSRF design, Fastify plugin order and end-to-end request sequence.
+
 
 BroilerOS uses a Backend-for-Frontend (BFF) session pattern. The PWA calls Fastify using a server-managed HttpOnly session cookie; it does not receive Supabase access/refresh tokens and does not issue application data queries directly to Supabase.
 
