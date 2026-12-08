@@ -256,10 +256,11 @@ For every phase:
 - [Backend Structure — module/service/repository responsibilities](./BACKEND_STRUCTURE_AND_AUTH_FLOW.md)
 
 **Actions:**
-1. Define schemas from the existing frontend contract and approved domain rules.
-2. Implement farm and house read/create/update operations needed by current screens.
+1. Use [Farm and House Setup Specification](./FARM_SETUP_SPECIFICATION.md) as the approved field and workflow baseline; translate it into reviewed request/response schemas.
+2. Implement farm list/create/select and house list/create operations needed by onboarding and current screens.
+3. Keep farm creation and house creation separate; support zero-house farms and safe retries.
 3. Implement batch creation and permitted status/lifecycle transitions.
-4. Enforce farm membership and ownership in service logic and RLS.
+4. Enforce owner-only farm access in service logic and RLS.
 5. Prevent invalid cross-farm house/batch relationships with database constraints.
 6. Define server-owned identifiers, timestamps and audit fields.
 7. Add tests for valid workflows, invalid input, duplicate/conflicting operations and access boundaries.
@@ -594,7 +595,7 @@ Keep the status labels precise:
 
 ## 5. Immediate next step
 
-The farmer onboarding and guided-tour specification is now documented in [Farmer Onboarding and Guided Product Tour](./ONBOARDING_AND_PRODUCT_TOUR.md). Before implementing it, resolve the farm-creation fields and remaining decisions listed in that document, reconcile them with the authentication/session and multi-farm provider contracts, and preserve the rule that onboarding never requires fictitious farm data.
+The farmer onboarding and guided-tour specification is documented in [Farmer Onboarding and Guided Product Tour](./ONBOARDING_AND_PRODUCT_TOUR.md), and the first-release farm/house fields and workflow are settled in [Farm and House Setup Specification](./FARM_SETUP_SPECIFICATION.md). The next design gate is to reconcile these approved contracts with the database model, administrative-unit import, auth/session and multi-farm provider context. Do not begin onboarding UI until those dependencies are implemented and tested.
 
 Start at **Phase 0**, not at authentication or database feature coding. Once the local repository baseline is confirmed, continue the existing phase gates. Do not jump directly into onboarding UI code: authentication, farm ownership, farm creation and farm-scoped context must be reliable first.
 
