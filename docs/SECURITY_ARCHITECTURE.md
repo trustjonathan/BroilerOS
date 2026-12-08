@@ -3,7 +3,7 @@
 **Status:** Security requirements and design baseline — proposed controls, not implemented controls  
 **Repository:** `trustjonathan/BroilerOS`  
 **Last reviewed:** 2026-12-08  
-**Related document:** [Backend Roadmap](./BACKEND_ROADMAP.md)  
+**Related documents:** [Backend Roadmap](./BACKEND_ROADMAP.md) · [Database Workflow](./DATABASE_WORKFLOW.md)  
 **Scope:** Backend, database, authentication, authorization, admin operations, PWA data handling and production operations.
 
 > This document defines the security properties the backend must satisfy. It does not claim that BroilerOS currently has a production backend, database, authentication system or security controls. The current repository is a frontend preview using demo data providers. No SQL injection vulnerability is asserted in the current application because no application database/query layer has been implemented yet.
