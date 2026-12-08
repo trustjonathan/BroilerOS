@@ -27,7 +27,7 @@ The contract exposes these operations:
 
 | Existing method | Proposed API operation | Authentication / authorization |
 |---|---|---|
-| `getSnapshot()` | `GET /api/v1/farmer/workspace` | Verified farmer session; return only resources the user may access |
+| `getSnapshot()` | `GET /api/v1/farmer/workspace?farmId=:farmId` | Verified farmer session; selected farm must be owned by the user; response scoped to that farm |
 | `updateProfile(profile)` | `PATCH /api/v1/farmer/profile` | Verified user; allowlisted profile fields only |
 | `updatePreferences(preferences)` | `PATCH /api/v1/farmer/preferences` | Verified user; own preferences only |
 | `createRecord(record)` | `POST /api/v1/farms/:farmId/records` | Verified farm access; validate record type, batch relationship and quantities |
@@ -42,7 +42,7 @@ The contract exposes these operations:
 | `removeAllSavedGuides()` | `DELETE /api/v1/farmer/saved-guides` | Verified user; own saved-guide relations only |
 | `unblockPerson(personId)` | `DELETE /api/v1/farmer/blocked-people/:personId` | Verified user; own block relation only |
 
-The existing method signatures do not pass a farm ID for several operations. The live adapter must obtain the current farm context from trusted loaded state or a deliberate active-farm selection. The server must still verify access to that farm on every request. Never trust a farm ID merely because it came from frontend state.
+The product decision is approved: one farmer account may own and operate multiple farms. The live API therefore needs farm discovery/creation and an explicit active-farm context. Proposed supporting operations are `GET /api/v1/farms` and `POST /api/v1/farms`; the workspace read uses the selected farm ID. Mutation requests must include the selected farm context (path or a validated request context), and the server must independently verify that the authenticated user owns that farm. Never trust a farm ID merely because it came from frontend state. The current frontend provider contract will need a coordinated extension for farm selection and farm creation.
 
 ### 2.2 Farmer read model
 
@@ -123,9 +123,9 @@ The demo adapter is illustrative, not a complete business specification. Where i
 
 | Gap / decision | Why it matters | Required resolution |
 |---|---|---|
-| Farm onboarding | No explicit create-farm method exists in `UserWorkspaceDataSource` | Define registration-to-farm setup workflow and whether a user may own multiple farms |
-| Active farm selection | Several methods omit farm ID | Decide single-farm MVP or multi-farm selection; server verifies membership/ownership regardless |
-| Farm ownership and membership | Current snapshot exposes one farm; shared access is not specified | Approve owner-only MVP or define membership roles/invitations/revocation |
+| Farm onboarding | No explicit create-farm method exists in `UserWorkspaceDataSource` | **Decision approved:** a farmer account may own multiple farms. Add farm list/create/select workflows to the provider/API contract; define onboarding details and validation |
+| Active farm selection | Several methods omit farm ID | **Decision approved:** support multiple owned farms. Add explicit selected-farm context and require server-side ownership checks for every farm-scoped request |
+| Farm ownership and membership | Current snapshot exposes one farm; shared access is not specified | **Decision approved:** one account can own multiple farms. Initial access is owner-only; shared access by additional users remains unapproved and deferred |
 | Public marketplace | Listings are embedded in a private workspace snapshot | Define public browse endpoint and which seller/farm fields are public |
 | Buyer identity and enquiries | Demo creates outgoing enquiries; inbox/read semantics are not complete | Define whether buyers must authenticate and who can read/reply to an enquiry |
 | Batch association for records/sales | Demo selects the first active batch implicitly | Require explicit batch selection or define deterministic server-side selection rules |
@@ -285,3 +285,50 @@ Still required:
 - Reconcile these decisions with the logical database model before producing domain migrations.
 
 No production API routes, SQL migrations or backend code have been created by this audit.
+
+
+## 12. Approved product decision: multiple farms per farmer account
+
+**Decision:** A farmer account may create, own and operate more than one farm.
+
+### Required behavior
+
+- One authenticated user can own zero, one or many farms.
+- A newly registered farmer may complete account verification before creating their first farm.
+- The user can view the farms they own and deliberately select the farm they are currently working in.
+- Farm-scoped dashboard data and mutations must be restricted to the selected farm.
+- Switching farms changes the active workspace context; it must not merge records, batches, expenses, sales or listings across farms.
+- A user must not gain access to another user's farm by guessing or submitting its ID.
+- The backend derives the acting user from the verified session and checks ownership for every farm-scoped read/write.
+- A farm has its own houses, batches, production records, expenses, sales and farm-owned marketplace listings.
+- User-level profile/preferences remain account-scoped unless a field is explicitly defined as farm-specific.
+
+### Required contract changes before live integration
+
+The existing frontend data source currently exposes one `farm` in `UserWorkspaceSnapshot` and mutation methods that omit farm IDs. It must be extended deliberately, not patched with a hidden "first farm" assumption.
+
+At minimum, design and test:
+- A farm list/read operation.
+- A farm creation operation.
+- An explicit active-farm selection/context.
+- A farm-scoped workspace snapshot.
+- Farm IDs in farm-scoped commands or a strongly typed selected-farm context used by the adapter.
+- Server ownership checks and RLS policies for every farm-scoped operation.
+
+The API may use `GET /api/v1/farms`, `POST /api/v1/farms`, and `GET /api/v1/farmer/workspace?farmId=...` as proposed paths. These remain design proposals until schemas and response DTOs are approved.
+
+### Access model boundary
+
+This decision approves multiple farms per account; it does **not** approve shared farm access. For the first implementation, farm ownership is one user per farm and access is owner-only. Farm membership/invitations, staff roles, family access and cross-account collaboration remain deferred. The logical schema should not block a future membership table, but no shared-access permissions should be implemented until separately approved.
+
+### Data-model implications
+
+- `farms.owner_user_id` (or equivalent ownership reference) is required.
+- Index farms by owner and creation/status fields used by farm selection.
+- Every farm-owned table carries a farm scope, directly or through a constrained parent relationship.
+- Composite foreign keys/constraints prevent cross-farm house, batch, record, expense and sale relationships.
+- RLS must scope farm rows and all child rows to the authenticated owner.
+- Account-level profile data must not duplicate authoritative farm name/location.
+- Farm deletion/archive and transfer-of-ownership behavior remain separate decisions.
+
+This is an approved product requirement. The exact SQL schema and provider changes still require design review and tests.
