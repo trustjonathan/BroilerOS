@@ -116,6 +116,22 @@ Supporting services must have explicit boundaries:
 
 Do not allow browser code to connect directly to the production database.
 
+### Selected Supabase data-access controls
+
+BroilerOS uses `@supabase/supabase-js` inside the Fastify backend. The PWA calls the Fastify API; it does not issue application data queries directly to Supabase.
+
+- Verify the incoming Supabase access token with Supabase Auth before using it. Do not trust decoded-but-unverified JWT claims.
+- Construct a request-scoped Supabase client that carries the verified user's bearer token. Ordinary farmer reads/writes must use this client so PostgreSQL sees the authenticated user's identity and evaluates RLS with `auth.uid()`.
+- Never use a service-role/secret-key client for ordinary farmer CRUD. Keep any privileged client isolated in a server-only module with narrow operations, explicit authorization checks and audit logging.
+- Do not accept caller-supplied user IDs or roles as authority. Derive identity from the verified token; derive farm access from trusted database relationships and enforce it in both service logic and RLS.
+- Generate database TypeScript types from the Supabase schema. Generated types do not replace Fastify/TypeBox runtime validation, constraints or authorization checks.
+- Supabase JS is not a general transaction manager. Multi-row atomic operations must use reviewed PostgreSQL functions/RPC or another explicit transaction boundary. Prefer `SECURITY INVOKER`; strictly constrain and audit any required `SECURITY DEFINER` function.
+- Keep all Supabase access behind domain-specific repositories. Routes call services; routes and page components do not construct ad hoc database queries.
+
+### Selected migration controls
+
+Use Supabase CLI SQL migrations in `supabase/migrations/`. Apply hosted migrations only through a protected, reviewed deployment step. Production migration credentials are separate from Render runtime credentials and are never available to browser code or ordinary request handlers. Do not make undocumented schema or policy edits directly in the production Dashboard. Test clean resets, upgrades, grants, RLS and privileged functions before deployment. Use forward-fix migrations; use expand/migrate/contract for risky changes rather than relying on destructive automatic rollbacks.
+
 ---
 
 ## 4. Database security and SQL injection prevention
@@ -690,7 +706,7 @@ Do not begin with admin dashboards or advanced infrastructure while identity, fa
 
 This document intentionally does not guess the following:
 
-1. Backend framework/runtime, database and ORM/query library.
+1. Backend framework/runtime, Supabase JS data-access client and Supabase CLI migration workflow.
 2. Hosting provider, deployment topology and secret manager.
 3. Sign-in identifier and recovery method.
 4. Whether admin MFA is provided by the selected identity system or a separate approved mechanism.
