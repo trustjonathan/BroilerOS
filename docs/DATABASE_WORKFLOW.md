@@ -5,7 +5,7 @@
 **Last reviewed:** 2026-12-08  
 **Related documents:** [Backend Roadmap](./BACKEND_ROADMAP.md) · [Security Architecture](./SECURITY_ARCHITECTURE.md) · [Architecture](./ARCHITECTURE.md)
 
-> This document translates the existing frontend data contracts and approved security principles into a database workflow. It is not a migration file and does not claim that a database, authentication provider, RLS policy or backend already exists. The project has selected **Supabase as its managed PostgreSQL service**. This document therefore treats PostgreSQL and native PostgreSQL RLS as the target database platform. The backend runtime/framework, whether farmer data operations use the Supabase Data API directly or a server-side API layer, and the sign-in method remain separate decisions. Supabase Auth is the natural integrated authentication option, but its exact sign-in configuration must still be approved. Do not claim any Supabase project, schema, policy or authentication flow is already deployed.
+> This document translates the existing frontend data contracts and approved security principles into a database workflow. It is not a migration file and does not claim that a database, authentication provider, RLS policy or backend already exists. The project has selected **Supabase as its managed PostgreSQL service**. This document therefore treats PostgreSQL and native PostgreSQL RLS as the target database platform. The backend runtime/framework, whether farmer data operations use the Supabase Data API directly or a server-side API layer, The selected initial sign-in method is **Supabase Auth email/password**. The backend will be deployed to Render from the GitHub repository. Notification authorization and triggering must be enforced by trusted server-side logic; notification channels and delivery providers remain separately gated. SMS is not in scope. Do not claim any Supabase project, schema, policy or authentication flow is already deployed.
 
 ---
 
@@ -793,7 +793,7 @@ Published knowledge guides may be readable by authenticated/anonymous visitors a
 
 ### 7.3 Trusted identity context with Supabase
 
-**If Supabase Auth is approved**, Supabase Auth issues signed JWT access tokens. Supabase's Data API passes the authenticated identity into PostgreSQL, where RLS policies can use `auth.uid()` to obtain the caller's user UUID. The application must never supply a different user ID as the authority.
+Supabase Auth email/password is the selected initial authentication method. Supabase Auth issues signed JWT access tokens. Supabase's Data API passes the authenticated identity into PostgreSQL, where RLS policies can use `auth.uid()` to obtain the caller's user UUID. The application must never supply a different user ID as the authority.
 
 Example policy pattern for an owner-only farm model:
 
@@ -1477,11 +1477,12 @@ These items are intentionally unresolved. Do not guess them.
 
 ### Platform and operations
 31. Backend framework/runtime and whether farmer operations use the Supabase Data API directly or a server-side API layer?
-32. Confirm Supabase Auth and select the actual sign-in method (email/password, phone OTP, magic link or another supported method); SMS remains out of scope unless separately approved.
+32. Supabase Auth email/password is selected; decide email verification, password reset policy, rate limits and session lifecycle.
 33. Migration workflow/tooling and local Supabase development setup?
 34. PWA offline behavior and local data retention?
 35. Backup frequency, retention and recovery objectives for the selected Supabase plan?
 36. Uganda-specific privacy/legal review and operational notification requirements?
+37. Which notification channels (in-app, email or web push) are approved for a later phase, and what delivery/retry policy applies? SMS is excluded for now.
 
 Until these are decided, use restrictive defaults: deny access, keep the feature disabled, or leave the field out of the live workflow. Do not add permissive defaults to make implementation easier.
 
