@@ -763,3 +763,23 @@ The security foundation is ready for a controlled farmer pilot only when:
 - Incident response and operational ownership are documented.
 
 **Security principle:** no screen, route, identifier, role label or client-side state is trusted as proof of permission. The backend must verify identity, authority and resource ownership on every protected operation.
+
+## Adopted account registration and email verification policy
+
+**Decision status:** Approved 2026-12-08. **Implementation status:** Not implemented.
+
+- Farmers may self-register without an invitation.
+- Administrator accounts are invitation-only. Public registration must not accept a user-selected administrator role; trusted server-side authorization controls invitations and role grants.
+- Email verification is mandatory before private farm functionality. Unverified users may access public information, but cannot create farms or access private farm records. Enforce this at the API and database authorization boundaries, not only in the UI.
+- Verification uses an email link that expires after 24 hours. Verify the actual Supabase Auth setting and callback behavior before release.
+- Successful verification automatically establishes the persistent server-managed Fastify BFF session. Supabase access/refresh tokens must not be exposed to browser JavaScript.
+- Password recovery is email-only; SMS authentication and recovery are excluded. Recovery responses must not reveal whether an account exists.
+- Successful password reset revokes existing sessions; the user signs in again.
+- Changing an email address requires verification of the new address.
+- Supabase Auth handles password storage and verification. BroilerOS must not store plaintext passwords or create a parallel password system.
+- Email verification proves mailbox control only; it is not identity, farm-ownership or professional-qualification verification.
+
+**Required security tests:** unverified direct API access is denied; public farmer registration cannot grant admin privileges; verification expiry is 24 hours; successful verification creates the intended persistent BFF session; password reset invalidates existing sessions; email change remains unverified until the replacement address is verified; no SMS path exists.
+
+The detailed workflow and acceptance criteria are in [Backend Folder Structure and Authentication-to-Database Request Flow](./BACKEND_STRUCTURE_AND_AUTH_FLOW.md), under “Adopted account registration and email verification policy”. These are approved requirements, not implemented controls.
+
