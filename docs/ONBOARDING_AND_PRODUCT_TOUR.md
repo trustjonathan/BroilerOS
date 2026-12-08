@@ -107,7 +107,7 @@ Minimum proposed first-farm fields:
 - Optional phone/contact display information, with an explanation of privacy and marketplace use.
 
 Do not require:
-- House count or house details before a farmer can create the farm, unless product owner approves that as a required invariant.
+- House count or house details before a farmer can create the farm. **Approved decision: a farm may be created with zero houses.** House creation is an optional next step, not a farm-creation prerequisite.
 - Chicks, batch, breed/strain, vaccination plan or production targets during farm creation.
 - Farm photos or buyer listing content at this stage.
 
@@ -119,7 +119,9 @@ After creation:
 - Keep the user-level profile separate from farm-specific details.
 - If farm creation succeeds but workspace loading fails, show a recoverable error and a retry action; do not create a duplicate farm on retry.
 
-**Open decisions before implementation:** exact region/district dataset and cascading behavior; whether zero-house farms are allowed (recommended: yes); whether farm names must be unique per owner; farm archive/deletion; ownership transfer; whether optional contact details are public, private or consent-controlled.
+**Approved decision:** a farm may initially have zero houses. The farmer can complete farm creation and enter the workspace immediately, then add houses later. A batch must not be created until a valid house exists if the final batch-to-house relationship requires one; the UI must explain this prerequisite rather than create a placeholder house.
+
+**Open decisions before implementation:** exact region/district dataset and cascading behavior; whether farm names must be unique per owner; farm archive/deletion; ownership transfer; whether optional contact details are public, private or consent-controlled.
 
 ### Stage D — Farm setup checklist
 
@@ -134,7 +136,7 @@ After the farm exists, show a dismissible checklist. It is guidance, not a hard 
 
 Each item must show one of: Not started, In progress, Completed, or Not now. Completion is based on an actual persisted action, not merely opening a page. The farmer may dismiss the checklist and reopen it from a help/onboarding entry.
 
-Do not ask a farmer to create a fictitious batch just to make the dashboard look populated. A farm with no active batch is a valid state and should have a helpful empty state.
+Do not ask a farmer to create a fictitious batch just to make the dashboard look populated. A farm with no houses and/or no active batch is a valid state and should have a helpful empty state. House creation is an optional next step; batch creation must wait until a valid house exists where required by the final domain model.
 
 ### Stage E — Optional first-batch setup
 
@@ -148,7 +150,7 @@ Explain the fields in plain language:
 - Target sale date: optional planning date, not a guaranteed or system-prescribed target.
 - Strain and supplier: only if the current product form supports storing them; optional fields must not be silently discarded.
 
-If there are no houses, explain that the farmer must add a house first if the approved domain model requires every batch to belong to a house. Do not fabricate a default house.
+If there are no houses, explain that the farmer must add a house before creating a batch if the approved domain model requires every batch to belong to a house. Do not block access to the farm workspace. Do not fabricate a default house.
 
 If the farmer chooses “Do this later”, continue to the dashboard with a no-active-batch explanation.
 
@@ -525,7 +527,7 @@ The exact folder layout is a proposal, not an instruction to create files immedi
 ### Onboarding
 - A farmer can register, verify email and establish a persistent session using the approved auth flow.
 - An unverified farmer cannot create a farm or access private farm data, including through direct API calls.
-- A verified farmer can create a first farm without inventing houses or batches.
+- A verified farmer can create a first farm with zero houses and no batch; adding a house is an optional follow-up.
 - A farmer can own multiple farms and explicitly select the active farm.
 - Farm creation is idempotent or safely protected against duplicate submissions.
 - A farm creation success followed by a workspace-load failure can recover without duplicate creation.
@@ -554,7 +556,7 @@ The exact folder layout is a proposal, not an instruction to create files immedi
 ## 11. Required decisions before implementation
 
 1. Confirm the first-farm fields and authoritative Uganda district/region source.
-2. Confirm that a farm may initially have zero houses (recommended).
+2. **Resolved:** a farm may initially have zero houses. House creation is optional and can happen after farm creation.
 3. Decide whether house setup belongs in onboarding or is a later checklist action.
 4. Confirm farm archive/deletion and ownership transfer behavior.
 5. Confirm how active farm selection is presented on desktop and mobile and whether the selection is remembered per device.
