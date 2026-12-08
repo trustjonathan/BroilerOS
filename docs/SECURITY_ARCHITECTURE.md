@@ -118,10 +118,10 @@ Do not allow browser code to connect directly to the production database.
 
 ### Selected Supabase data-access controls
 
-BroilerOS uses `@supabase/supabase-js` inside the Fastify backend. The PWA calls the Fastify API; it does not issue application data queries directly to Supabase.
+BroilerOS uses a Backend-for-Frontend (BFF) session pattern. The PWA calls Fastify using a server-managed HttpOnly session cookie; it does not receive Supabase access/refresh tokens and does not issue application data queries directly to Supabase.
 
-- Verify the incoming Supabase access token with Supabase Auth before using it. Do not trust decoded-but-unverified JWT claims.
-- Construct a request-scoped Supabase client that carries the verified user's bearer token. Ordinary farmer reads/writes must use this client so PostgreSQL sees the authenticated user's identity and evaluates RLS with `auth.uid()`.
+- Fastify resolves and verifies the cookie-backed Supabase Auth session using a supported server-side session adapter. Do not trust `getSession().user` alone or decoded-but-unverified JWT claims.
+- After verification, construct a request-scoped Supabase client that carries that request's verified user access token. Ordinary farmer reads/writes must use this client so PostgreSQL sees the authenticated user's identity and evaluates RLS with `auth.uid()`.
 - Never use a service-role/secret-key client for ordinary farmer CRUD. Keep any privileged client isolated in a server-only module with narrow operations, explicit authorization checks and audit logging.
 - Do not accept caller-supplied user IDs or roles as authority. Derive identity from the verified token; derive farm access from trusted database relationships and enforce it in both service logic and RLS.
 - Generate database TypeScript types from the Supabase schema. Generated types do not replace Fastify/TypeBox runtime validation, constraints or authorization checks.
@@ -255,7 +255,7 @@ Before production, implement and test:
 - Session revocation after password reset, account disable or suspected compromise.
 - Duplicate/normalized identifier handling.
 
-The sign-in identifier (email, phone or another method) remains an open product decision in the backend roadmap. Do not assume a delivery channel for recovery until it is chosen.
+Supabase Auth email/password is selected as the initial sign-in method. Email verification and password-recovery policy remain to be finalized. Do not add SMS or phone OTP.
 
 ### 5.2 Password handling
 
@@ -273,6 +273,8 @@ If password authentication is selected:
 If an external identity provider is chosen instead, document its account lifecycle, recovery, session and revocation behavior. Do not build a second password system alongside it without a clear requirement.
 
 ### 5.3 Browser/PWA session security
+
+The selected BroilerOS pattern is a BFF: the browser only calls Fastify and does not need to read Supabase tokens. The server owns the session cookie and refresh flow. This is different from a browser-direct Supabase integration, where browser JavaScript needs access to the session to call Supabase itself.
 
 For a browser/PWA application, prefer a server-managed session using a cookie configured with:
 
