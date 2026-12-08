@@ -5,9 +5,7 @@
 **Last reviewed:** 2026-12-08  
 **Related documents:** [Backend Roadmap](./BACKEND_ROADMAP.md) · [Security Architecture](./SECURITY_ARCHITECTURE.md) · [Architecture](./ARCHITECTURE.md)
 
-> This document translates the existing frontend data contracts and approved security principles into a database workflow. It is not a migration file and does not claim that a database, authentication provider, RLS policy or backend already exists. The backend framework, database engine, ORM/query library and hosting provider remain unselected.
->
-> PostgreSQL is used in the RLS implementation notes because it provides native row-level security. These notes are conditional: if PostgreSQL is selected, implement and test them; if another database is selected, document the equivalent enforcement mechanism and demonstrate equivalent isolation. Do not assume that application-level filtering alone is equivalent to database RLS.
+> This document translates the existing frontend data contracts and approved security principles into a database workflow. It is not a migration file and does not claim that a database, authentication provider, RLS policy or backend already exists. The project has selected **Supabase as its managed PostgreSQL service**. This document therefore treats PostgreSQL and native PostgreSQL RLS as the target database platform. The backend runtime/framework, whether farmer data operations use the Supabase Data API directly or a server-side API layer, and the sign-in method remain separate decisions. Supabase Auth is the natural integrated authentication option, but its exact sign-in configuration must still be approved. Do not claim any Supabase project, schema, policy or authentication flow is already deployed.
 
 ---
 
@@ -769,9 +767,9 @@ RLS is not a substitute for:
 
 RLS policies must be designed around a trusted identity context. A browser must never be allowed to connect to the database using a privileged connection string.
 
-### 7.2 If PostgreSQL is selected
+### 7.2 Supabase PostgreSQL target
 
-Use PostgreSQL RLS on private tables that contain user/farm-specific information. Candidate protected tables include:
+Enable PostgreSQL RLS on every exposed table containing user-, farm-, admin- or enquiry-specific information. Candidate protected tables include:
 
 - `farmer_profiles`
 - `farms`
@@ -793,74 +791,71 @@ Use PostgreSQL RLS on private tables that contain user/farm-specific information
 
 Published knowledge guides may be readable by authenticated/anonymous visitors according to the final product policy, while draft and review tables remain admin-protected.
 
-### 7.3 Trusted identity context
+### 7.3 Trusted identity context with Supabase
 
-The backend must establish the authenticated user identity for each database transaction using a trusted mechanism.
+**If Supabase Auth is approved**, Supabase Auth issues signed JWT access tokens. Supabase's Data API passes the authenticated identity into PostgreSQL, where RLS policies can use `auth.uid()` to obtain the caller's user UUID. The application must never supply a different user ID as the authority.
 
-For a PostgreSQL application-managed session design, a transaction-local setting may be used as one component of that mechanism, for example:
-
-```sql
--- Illustrative only. The backend sets this after authenticating the request.
--- It must be transaction-local and must not be accepted directly from the browser.
-SELECT set_config('app.user_id', 'verified-user-uuid', true);
-```
-
-A policy can read the trusted setting using a carefully controlled helper function. This example is not a complete authentication system and must not be copied without reviewing connection pooling, transaction boundaries, function privileges and the selected auth integration.
-
-Requirements:
-
-1. Set identity only after server-side authentication.
-2. Set it inside the same database transaction used for protected queries.
-3. Use transaction-local context so pooled connections cannot retain the previous request's identity.
-4. Reset/close transaction state safely on errors.
-5. Never trust a request header or request body directly as the database identity.
-6. Test connection-pool reuse across two different users.
-7. Use a non-owner application database role that cannot bypass RLS.
-8. Ensure table owners, migration roles and privileged service roles are not used for normal user traffic.
-9. Restrict helper functions and schemas; review `SECURITY DEFINER` functions carefully.
-10. Do not grant `BYPASSRLS` to the application role.
-
-If an external auth provider supplies signed identity claims, verify those claims server-side and document how they become trusted database context. A client-editable JWT claim or local storage value is not a trusted database identity.
-
-### 7.4 Example PostgreSQL policy pattern
-
-The following is a conceptual pattern only. It assumes a trusted transaction-local user ID and an `owner_user_id` column. Actual function names, UUID casting, schemas and membership model must match the approved schema.
+Example policy pattern for an owner-only farm model:
 
 ```sql
-ALTER TABLE farms ENABLE ROW LEVEL SECURITY;
-ALTER TABLE farms FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.farms ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY farms_select_owner
-ON farms
+CREATE POLICY "farm owners can read their farms"
+ON public.farms
 FOR SELECT
-TO broiler_app
-USING (
-  owner_user_id = current_setting('app.user_id', true)::uuid
-);
+TO authenticated
+USING ((select auth.uid()) = owner_user_id);
 
-CREATE POLICY farms_insert_owner
-ON farms
+CREATE POLICY "users can create farms they own"
+ON public.farms
 FOR INSERT
-TO broiler_app
-WITH CHECK (
-  owner_user_id = current_setting('app.user_id', true)::uuid
-);
+TO authenticated
+WITH CHECK ((select auth.uid()) = owner_user_id);
 
-CREATE POLICY farms_update_owner
-ON farms
+CREATE POLICY "farm owners can update their farms"
+ON public.farms
 FOR UPDATE
-TO broiler_app
-USING (
-  owner_user_id = current_setting('app.user_id', true)::uuid
-)
-WITH CHECK (
-  owner_user_id = current_setting('app.user_id', true)::uuid
-);
-
--- Delete policy should be added only if farm deletion is an approved workflow.
+TO authenticated
+USING ((select auth.uid()) = owner_user_id)
+WITH CHECK ((select auth.uid()) = owner_user_id);
 ```
 
-Do not copy this policy as a complete production implementation. It is an example of the required pattern: SELECT/UPDATE visibility is constrained and INSERT/UPDATE values are checked. If farm membership is later approved, replace owner-only checks with a carefully reviewed membership predicate and permissions.
+This is an illustrative owner-only policy, not a complete schema or a ready-to-run migration. The final schema must use the correct UUID column, schema and farm-membership model. Add DELETE only if farm deletion is an approved workflow.
+
+Supabase-specific requirements:
+
+1. Use the signed-in user's Supabase Auth identity; RLS policies should use `auth.uid()` and the `authenticated` database role for private farmer operations.
+2. If public marketplace browsing is enabled, explicitly grant only the required read access to approved public listing projections and use RLS to expose only published listing rows.
+3. Apply both PostgreSQL GRANT permissions and RLS policies. A policy does not itself grant table/API access; grants and RLS are separate controls.
+4. Enable RLS on every table exposed through Supabase's Data API. A table with RLS enabled and no applicable policy should deny access by default.
+5. Do not expose the `auth` schema or internal administrative schemas through the Data API.
+6. Link application user/profile rows to `auth.users(id)` with a foreign key where appropriate. Do not attempt to create or edit Supabase-managed `auth.users` records with ordinary application table operations.
+7. Never trust a user ID sent in a request body, query parameter or browser state. Derive identity from the verified Supabase session/JWT.
+8. If the app uses a separate backend, that backend must verify Supabase JWTs correctly before trusting their claims. Do not decode a JWT and treat its contents as trusted without signature and claim validation.
+9. Test policies using real authenticated user sessions and the `anon`/ `authenticated` API roles, not only as the SQL Editor's privileged database role.
+10. Keep schema migrations and policy definitions in version-controlled migration files.
+
+**Critical metadata rule:** never store an authorization role, farm ownership authority or permission in Supabase `user_metadata`. Supabase documents that users can update their own `user_metadata`. Security-sensitive claims may be placed in trusted `app_metadata` or generated by a controlled Custom Access Token Hook, but BroilerOS admin authorization should also have a server/database source of truth with revocation behavior. A stale JWT claim must not preserve revoked admin access indefinitely.
+
+References:
+- [Supabase Row Level Security](https://supabase.com/docs/guides/database/postgres/row-level-security)
+- [Supabase Auth user management](https://supabase.com/docs/guides/auth/managing-user-data)
+- [Supabase securing the Data API](https://supabase.com/docs/guides/api/securing-your-api)
+- [Supabase custom claims and RBAC](https://supabase.com/docs/guides/api/custom-claims-and-role-based-access-control-rbac)
+
+### 7.4 Supabase API keys and privileged operations
+
+- The browser/PWA may contain only the Supabase project URL and a publishable key. A publishable key identifies the project; it is not a substitute for RLS.
+- Never place a Supabase secret key or legacy `service_role` key in frontend code, Vite environment variables that are bundled into the browser, public repository files, logs or user devices.
+- Supabase secret/service-role access bypasses RLS. Keep it only in a trusted server-side environment such as a secured Edge Function or backend service, and use it only for operations that genuinely require elevated access.
+- Prefer user-scoped Supabase requests that carry the user's JWT and are constrained by RLS for ordinary farmer operations.
+- If a privileged server operation uses a secret key, perform explicit authentication, permission and resource-scope checks before using it. The key itself does not implement BroilerOS admin permissions.
+- Do not use the service role as the normal database identity for all requests.
+- Do not allow the admin dashboard to query every farmer's private data merely because it has an admin UI.
+
+References:
+- [Supabase API keys](https://supabase.com/docs/guides/getting-started/api-keys)
+- [Supabase PostgreSQL roles](https://supabase.com/docs/guides/database/postgres/roles)
 
 ### 7.5 Child-table RLS
 
@@ -944,17 +939,16 @@ This is a minimum inventory. Every new table/view containing private data must b
 
 ### 7.9 RLS bypass and operational roles
 
-If PostgreSQL is selected:
+For the selected Supabase PostgreSQL service:
 
-- Use separate migration, application, backup and reporting roles.
-- Application role must not own protected tables and must not have `BYPASSRLS`.
-- Enable and consider `FORCE ROW LEVEL SECURITY` on protected tables.
-- Migration owner is not used by the API runtime.
-- Backup role receives only the required backup permissions.
-- Reporting role is read-only and must not become a way around row filters.
+- Use Supabase's built-in roles deliberately: `anon` for unauthenticated requests, `authenticated` for signed-in user requests, and `service_role` only for trusted elevated server-side operations.
+- Never use the `postgres` database owner connection for ordinary application requests.
+- The browser must never receive database passwords, direct PostgreSQL connection strings, secret keys or service-role credentials.
+- Use a separate migration/deployment path for schema changes; normal application traffic must not have DDL or policy-management privileges.
+- Keep backup and reporting access restricted; reporting must not become a way around row filters.
 - Review views, functions, triggers and materialized views for privilege leakage.
-- Carefully audit any `SECURITY DEFINER` function: fixed safe search path, minimal grants, validated arguments, no caller-controlled SQL.
-- Do not expose direct database credentials to the browser or PWA.
+- Carefully audit any `SECURITY DEFINER` function: fixed empty or safe `search_path`, fully schema-qualified objects, minimal EXECUTE grants, validated arguments and no caller-controlled SQL. Avoid placing privileged functions in exposed API schemas.
+- Do not assume Storage objects inherit application-table policies: create and test separate policies on `storage.objects` for each bucket.
 - Document emergency privileged access, approval and audit.
 
 ### 7.10 Mandatory RLS tests
@@ -1482,11 +1476,11 @@ These items are intentionally unresolved. Do not guess them.
 30. What are audit retention and data deletion requirements?
 
 ### Platform and operations
-31. Database engine and hosting provider?
-32. Is PostgreSQL selected, making native RLS available?
-33. Backend framework, ORM/query library and migration tool?
+31. Backend framework/runtime and whether farmer operations use the Supabase Data API directly or a server-side API layer?
+32. Confirm Supabase Auth and select the actual sign-in method (email/password, phone OTP, magic link or another supported method); SMS remains out of scope unless separately approved.
+33. Migration workflow/tooling and local Supabase development setup?
 34. PWA offline behavior and local data retention?
-35. Backup frequency, retention and recovery objectives?
+35. Backup frequency, retention and recovery objectives for the selected Supabase plan?
 36. Uganda-specific privacy/legal review and operational notification requirements?
 
 Until these are decided, use restrictive defaults: deny access, keep the feature disabled, or leave the field out of the live workflow. Do not add permissive defaults to make implementation easier.
@@ -1501,8 +1495,8 @@ The database foundation is ready for a controlled pilot only when:
 - Every table has a documented owner, classification and access policy.
 - Identity and session lifecycle are implemented.
 - Farmer and admin authorization are enforced server-side.
-- RLS is enabled and tested on the chosen database where supported; otherwise an equivalent isolation control is documented and independently tested.
-- Application credentials cannot bypass RLS or administer the database.
+- Supabase PostgreSQL RLS is enabled and tested on every exposed private table; grants and policies are reviewed together.
+- Browser code contains no Supabase secret/service-role key or direct database credential; privileged keys are server-side only.
 - Foreign keys and composite relationships prevent cross-farm references.
 - SQL queries are parameterized and raw-query paths reviewed.
 - Flock and financial writes are transactional and correction rules are defined.
