@@ -1640,12 +1640,22 @@ See [Farm and House Setup Specification](./FARM_SETUP_SPECIFICATION.md).
 - Planned capacity is informational in the first release; do not enforce an unvalidated stocking-density rule.
 - Farm and house create operations need safe retry/idempotency behavior and owner-scoped RLS.
 
-### Decisions still open
+### Settled farm, house and batch lifecycle requirements
 
-- Whether a user may archive a farm and how archived farms appear in selection.
-- Whether ownership transfer is ever supported.
-- Whether any account-wide dashboard is needed in addition to the selected-farm dashboard.
-- House edit/merge/delete lifecycle and the final one-active-batch-per-house rule.
-- Exact active-farm persistence across devices.
+See [Farm and House Setup Specification](./FARM_SETUP_SPECIFICATION.md).
 
-These open points do not reverse the approved multi-farm requirement. They must be resolved before the corresponding schema constraints or UI workflows are implemented.
+- Farms are archived/restored, not hard-deleted. Archive is blocked while any active batch exists; active listings are paused. Operational history is retained.
+- Ownership transfer and shared farm membership are not supported in the first release.
+- Active farm selection is device/browser-local convenience state. Server authorization validates ownership and active status on every request; a new device with multiple farms shows a picker.
+- Houses support owner-authorized rename and planned-capacity updates. Houses are archived rather than deleted/merged; archive is blocked while an active batch exists.
+- One active batch per house is a confirmed domain rule. Enforce with a PostgreSQL partial unique index or equivalent concurrency-safe constraint, not service validation alone.
+- A new batch requires a non-archived house with no active batch. Batch completion is explicit; passing the target-sale date does not automatically complete it.
+- Completed batch history is retained; reopening is not a normal farmer action.
+- First-batch setup remains optional after farm creation and is offered from the checklist/dashboard when a house exists.
+
+### Decisions still separate
+
+- Whether an account-wide multi-farm dashboard is needed.
+- Permanent deletion and legally required data-retention/erasure workflows.
+- Future shared memberships, ownership transfer or house merging.
+- Any hard stocking-density/capacity rules, pending qualified poultry-domain validation.
