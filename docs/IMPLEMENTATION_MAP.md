@@ -33,6 +33,8 @@ For every phase:
 | [Database Workflow](./DATABASE_WORKFLOW.md) | PostgreSQL modelling, migrations, constraints, RLS, database testing and data ownership |
 | [Current Architecture](./ARCHITECTURE.md) | Existing frontend routes, providers, contracts and the planned frontend-to-backend boundary |
 | [Implementation Log](./IMPLEMENTATION_LOG.md) | Verified progress, test evidence, decisions, blockers and remaining work |
+| [Frontend-to-Backend API Contract](./FRONTEND_API_CONTRACT.md) | Maps existing farmer/admin provider methods to proposed API operations, security controls, data-integrity rules and unresolved contract decisions |
+| [Farmer Onboarding and Guided Product Tour](./ONBOARDING_AND_PRODUCT_TOUR.md) | Specifies account entry, first-farm setup, multi-farm context, optional first-batch guidance, and the complete farmer-facing tour script and behavior |
 
 ### Fixed project constraints
 
@@ -41,8 +43,8 @@ For every phase:
 - Use TypeScript, Node.js, Fastify, Supabase Auth email/password, Supabase PostgreSQL, Supabase CLI migrations and Render hosting as already selected.
 - Begin with a modular monolith, not microservices.
 - The PWA calls the Fastify API. It must not access private application tables directly through Supabase.
-- Use server-managed persistent sessions. Adopted farmer policy: 90-day rolling inactivity expiry, 180-day absolute maximum age, per-device revocation, and revocation on logout/password reset and relevant security events.
-- Farmer self-registration is allowed; administrator accounts are invitation-only. Email verification is mandatory before private farm functionality; verification links expire after 24 hours. Successful verification should establish the persistent session, subject to verification against the selected implementation.
+- Use server-managed persistent sessions. Adopted farmer policy: 90-day rolling inactivity expiry and 180-day absolute maximum age. Current-device logout and post-success password-reset revocation are required; selected-device revocation and logout-all remain undecided.
+- Farmer self-registration is allowed; administrator accounts are invitation-only. Email verification is mandatory before private farm functionality. The adopted verification-link target is 24 hours, but effective local/hosted Supabase expiry remains unverified. Successful verification should establish the persistent session, subject to verification against the selected implementation.
 - No SMS. Do not add SMS providers, SMS costs, or SMS delivery paths.
 - Do not invent poultry thresholds, vaccination schedules, financial/accounting formulas, geographic datasets, or marketplace rules. Capture unresolved domain rules and obtain approval before making them authoritative.
 - Do not claim that preview actions are live, persistent, delivered, published, or paid unless the relevant server-side operation has succeeded.
@@ -107,6 +109,7 @@ For every phase:
 - A checked list of existing provider methods and their callers.
 - A list of required API operations and response shapes.
 - A list of unresolved product/domain decisions with an owner or validation step.
+- The [Frontend-to-Backend API Contract](./FRONTEND_API_CONTRACT.md) is reviewed and reconciled with the database model and security policies.
 - No UI redesign required to describe the data flow.
 
 **Do not:** write endpoints based only on screenshots, assume displayed calculations are approved formulas, or treat demo fixtures as real production data.
@@ -147,28 +150,39 @@ For every phase:
 
 ## Phase 3 — Establish Supabase project tooling and migration discipline
 
+**Status:** COMPLETE WITH A DOCUMENTED NON-BLOCKING VECTOR LIMITATION. The stack was restored after the documented `db:stop` container/network removal.
+
 **Goal:** Make database changes repeatable, reviewable and safe before creating application tables.
 
 **Read first:**
 - [Database Workflow](./DATABASE_WORKFLOW.md)
+- [Phase 3 — Supabase CLI and Migration Workflow](./PHASE_3_SUPABASE_CLI_AND_MIGRATIONS.md)
 - [Security Architecture — database trust boundaries and RLS](./SECURITY_ARCHITECTURE.md)
 - [Backend Roadmap — selected data-access and migration decisions](./BACKEND_ROADMAP.md)
 
 **Actions:**
-1. Install and pin/document a compatible Supabase CLI workflow.
-2. Initialise the root `supabase/` project and create its configuration.
-3. Confirm local development and migration commands using the chosen CLI version.
-4. Establish the rule that schema changes are SQL migrations committed to `supabase/migrations/`.
-5. Establish a clean-database migration test and a safe local seed-data policy.
-6. Decide how generated database TypeScript types will be produced and checked into or consumed by the backend.
-7. Keep development, staging and production Supabase projects/environments distinct where available.
+1. Pin the Supabase CLI version and expose root npm scripts so contributors use the same executable.
+2. Keep the root supabase/config.jsonc in version control; it contains a local project identifier only.
+3. Validate the configuration locally and in GitHub Actions.
+4. Start the local Supabase stack with Docker and verify status, migration listing, clean reset and database lint.
+5. Store all schema changes as reviewed SQL migrations in supabase/migrations/.
+6. Keep seed data absent until synthetic development fixtures are explicitly designed.
+7. Document database TypeScript type generation; decide its output path and CI drift check when the first schema exists.
+8. Keep local, development/staging and production projects distinct. Do not link a hosted project until its purpose and owner are confirmed.
+9. Apply remote migrations only after local clean-reset verification, review of the exact target and a dry run.
 
 **Exit evidence:**
-- Supabase CLI version and commands documented.
+- Supabase CLI version and commands documented and pinned.
+- Supabase config validation passes locally; GitHub Actions validation is configured for relevant changes.
 - A clean local database can be started and migrated from an empty state.
-- Migration history is version-controlled.
-- Seed data is clearly development/test-only.
+- Migration history is version-controlled; each migration has been reset-tested.
+- Seed data is absent or explicitly synthetic and development-only.
+- Local, staging and production targets are clearly separated.
 - No production schema has been changed manually outside the migration process.
+
+**Current verification:** Supabase CLI 3.5.0 and configuration validation pass. The approved reset completed on local port 55322, local lint reported no schema errors, and no application migration, seed data or application relation exists. Vector cannot reach Docker's log API over IPv6, so local container-log ingestion is unavailable. `db:stop` returned 0 but removed BroilerOS containers and its network; three volumes remained. The user authorized `db:start` to recreate the stack with those volumes, and subsequent status/lint checks passed.
+
+**Phase 3 outcome:** The explicitly approved local reset, database lint, startup and status checks passed. The local database is available for Phase 4. Vector log ingestion remains unavailable but is non-blocking for database work. The `db:stop` removal of containers/network, retained volumes and authorized stack recreation are recorded in the Phase 3 workflow document. No application code changed, so frontend/backend regression checks were not required.
 
 **Do not:** create a large schema in one unreviewed migration, place credentials in Git, or apply untested migrations to production.
 
@@ -178,6 +192,8 @@ For every phase:
 
 **Goal:** Implement secure identity and persistent sessions before exposing private farm data.
 
+**Status:** PLANNING COMPLETE — IMPLEMENTATION NOT STARTED. See the [Phase 4 authentication and sessions plan](./PHASE_4_AUTHENTICATION_AND_SESSIONS.md) for verified provider behavior, repository findings, architecture gates, and acceptance tests.
+
 **Read first:**
 - [Backend Structure — authentication-to-database flow and session lifecycle](./BACKEND_STRUCTURE_AND_AUTH_FLOW.md)
 - [Security Architecture — cookies, CSRF, CORS, session and secret handling](./SECURITY_ARCHITECTURE.md)
@@ -185,29 +201,25 @@ For every phase:
 - [Database Workflow — identity and roles](./DATABASE_WORKFLOW.md)
 
 **Actions:**
-1. Select and document the exact Fastify-compatible cookie/session storage adapter and package versions. This is still an open technical decision; verify compatibility rather than guessing.
-2. Prove the adapter's behavior in a small isolated test: cookie persistence, secure flags, expiry, refresh-token rotation, logout and revocation.
-3. Define exact frontend/backend origins and the credentialed CORS policy.
-4. Implement CSRF protection for state-changing cookie-authenticated requests.
-5. Implement Supabase Auth email/password registration, sign-in, sign-out and password recovery.
-6. Enforce mandatory email verification before private farm functionality.
-7. Enforce 24-hour verification-link expiry and automatic persistent session establishment after successful verification, subject to actual Supabase behavior.
-8. Implement the adopted 90-day rolling inactivity and 180-day absolute session lifetime, including server-side enforcement.
-9. Implement device/session revocation and password-reset revocation.
-10. Ensure public registration cannot grant administrator privileges. Admin access remains invitation-only and server-controlled.
-11. Return generic password-recovery responses that do not reveal whether an account exists.
-12. Test all flows against real Supabase configuration in a non-production project.
+1. Follow the [14-stage implementation sequence](./PHASE_4_AUTHENTICATION_AND_SESSIONS.md#9-implementation-sequence-and-exit-criteria); resolve or explicitly retain each approval gate before implementing dependent behavior.
+2. Keep the opaque cookie plus private durable session registry as the selected direction. The browser receives no provider tokens; all refreshes use the fenced coordinator.
+3. Before production, select and test the actual PostgreSQL runtime role/connection, encrypted token outbox, refresh/revocation recovery, restore procedure, JWT signing, and hosting origins.
+4. Inspect and test the effective local and hosted email-token expiry separately for confirmation, recovery, email changes and invitations. Preserve 24 hours as the adopted target until the owner changes it.
+5. Implement current-device logout and revoke BroilerOS sessions only after confirmed password-reset success. Preserve sessions after a definitive failed password update. Do not implement pre-update revocation without explicit owner approval.
+6. Expose selected-device revocation/logout-all only if approved. Enable administrator invitation and TOTP only after permissions and lost-device recovery are approved.
 
 **Exit evidence:**
-- Tests demonstrate registration, verification, login, logout and recovery.
+- Tests demonstrate registration, verification, login, logout and recovery with the approved error/recovery behavior.
 - Unverified accounts cannot access private farm endpoints even if they bypass the UI.
 - Cookies are HttpOnly, Secure in production and use the approved SameSite policy.
 - Browser JavaScript cannot read Supabase access/refresh tokens.
 - CSRF and exact-origin CORS tests pass.
-- Rolling and absolute expiry, refresh and revocation are tested.
+- Rolling and absolute expiry, serialized refresh, provider-revocation outbox, refresh/revocation races and restore behavior are tested.
+- Successful password reset revokes every BroilerOS session and requires fresh sign-in; definitive failure preserves sessions; provider revocation is tracked separately.
 - Admin role cannot be self-selected or assigned through public registration.
+- Admin routes enforce verified AAL2; invitation, TOTP enrollment/challenge, and approved factor-recovery flows are tested.
 
-**Stop condition:** If the cookie adapter, refresh behavior, or Supabase verification flow does not meet the policy, pause and resolve the design before building protected modules.
+**Stop condition:** If any required approval, privilege/security test, opaque-cookie/session-registry test, refresh/revocation recovery test, or Supabase verification flow fails, pause before building protected modules.
 
 ---
 
@@ -222,7 +234,7 @@ For every phase:
 
 **Actions:**
 1. Finalise the minimum identity/profile and farm membership model.
-2. Decide farm ownership and membership rules explicitly; this remains a product/data-model decision, not something to infer from the UI.
+2. Implement the approved one-user-to-many-farms ownership model; keep each farm owner-only initially. Shared farm membership remains deferred.
 3. Define trusted application roles and permissions separately from editable user metadata.
 4. Create reviewed migrations for identity/profile references, farms, houses and required membership relationships.
 5. Add foreign keys, uniqueness rules, check constraints and indexes based on actual access patterns.
@@ -250,24 +262,25 @@ For every phase:
 **Read first:**
 - [Backend Roadmap — farm/batch scope and sequence](./BACKEND_ROADMAP.md)
 - [Database Workflow — farm, house and batch model](./DATABASE_WORKFLOW.md)
+- [Farm and House Setup Specification — approved fields and lifecycle](./FARM_SETUP_SPECIFICATION.md)
 - [Backend Structure — module/service/repository responsibilities](./BACKEND_STRUCTURE_AND_AUTH_FLOW.md)
 
 **Actions:**
-1. Define schemas from the existing frontend contract and approved domain rules.
-2. Implement farm and house read/create/update operations needed by current screens.
-3. Implement batch creation and permitted status/lifecycle transitions.
-4. Enforce farm membership and ownership in service logic and RLS.
-5. Prevent invalid cross-farm house/batch relationships with database constraints.
+1. Translate the approved farm/house specification into reviewed request/response schemas.
+2. Implement farm list/create/select, archive/restore and house list/create/update/archive/restore operations.
+3. Keep farm creation and house creation separate; support zero-house farms and safe retries.
+4. Enforce owner-only farm access in service logic and RLS; validate the device-local active-farm selector on every request.
+5. Prevent invalid cross-farm house/batch relationships and enforce one active batch per house with a concurrency-safe PostgreSQL constraint.
 6. Define server-owned identifiers, timestamps and audit fields.
-7. Add tests for valid workflows, invalid input, duplicate/conflicting operations and access boundaries.
+7. Add tests for valid workflows, invalid input, archive restrictions, concurrent batch creation, duplicate/conflicting operations and access boundaries.
 
 **Exit evidence:**
 - Farm, house and batch data survives reload and a new authenticated session.
+- Farmers can archive/restore farms and houses only under the approved lifecycle rules; history remains intact.
+- Concurrent attempts cannot create two active batches in one house.
 - Users cannot attach a batch to another farm's house.
 - API validation and database constraints reject invalid relationships.
 - Existing farm screens can be populated from authoritative API data without redesign.
-
----
 
 ## Phase 7 — Implement flock records and authoritative production calculations
 
@@ -532,7 +545,10 @@ These items must not slip into implementation simply because a screen or placeho
 | Financial/accounting formulas | Must not be inferred from preview totals | Approve explicit formulas, units, rounding and correction rules |
 | Admin permission matrix | Still open | Approve role-by-role permissions before admin release |
 | Farm ownership/membership model | Still open | Approve data model before farm-scoped APIs |
-| Session cookie adapter/package | Still open technical choice | Compatibility proof and security tests before auth implementation |
+| PostgreSQL session-store role/connection and retention | Proposed, owner approval and privilege proof pending | Approve the role/connection, retention/coalescing and restore policy; pass local and hosted privilege matrix and independent security review |
+| Cookie/security plugin versions | Exact compatible versions not selected | Pin and test Fastify-compatible versions; cookie contains only the opaque identifier |
+| Production JWT signing | ES256/JWKS recommended; hosted project not configured or verified | Configure actual hosted project and test key discovery, rotation, required claims and revocation behavior |
+| Password-reset failure recovery | Post-success revocation adopted; ambiguous/local-failure recovery open; pre-update revocation unapproved | Approve and test fail-closed reconciliation before enabling reset; do not revoke before update without explicit approval |
 
 ---
 
@@ -591,8 +607,8 @@ Keep the status labels precise:
 
 ## 5. Immediate next step
 
-Start at **Phase 0**, not at authentication or database feature coding.
+The farmer onboarding and guided-tour specification is documented in [Farmer Onboarding and Guided Product Tour](./ONBOARDING_AND_PRODUCT_TOUR.md), and first-release farm, house and batch lifecycle rules are settled in [Farm and House Setup Specification](./FARM_SETUP_SPECIFICATION.md). The next work is backend foundation and database implementation in the approved phase order, including administrative-unit data import, owner-only RLS, farm/house lifecycle operations and the concurrency-safe one-active-batch constraint. Onboarding UI remains gated on working auth/session, farm creation and farm-scoped provider behavior.
 
-Once the local repository baseline is confirmed, move to **Phase 1** and inspect the actual provider contracts. Then implement only **Phase 2** (the minimal Fastify foundation), test it, and update the implementation log. We will not jump to the next phase until the current phase's exit evidence is available.
+Start at **Phase 0**, not at authentication or database feature coding. Once the local repository baseline is confirmed, continue the existing phase gates. Do not jump directly into onboarding UI code: authentication, farm ownership, farm creation and farm-scoped context must be reliable first.
 
 **Current verified position when this map was written:** the frontend preview and its typed data-provider boundaries exist; the backend package, Fastify service and Supabase CLI project have not yet been established. The architecture and policies in the linked documents are plans/approved decisions, not implemented functionality.

@@ -14,7 +14,7 @@
 
 ### Selected deployment and identity baseline
 
-- Supabase Auth email/password is the initial sign-in method. Configure password strength, email verification decision, recovery flow, rate limits and session lifecycle before launch.
+- Supabase Auth email/password is the initial sign-in method and owns password handling. Farmer verification, email-only recovery, and 90/180-day BroilerOS session policy are adopted; inspect the effective email expiry and approve the remaining Phase 4 gates before launch.
 - The backend will use TypeScript on Node.js with Fastify and run on Render, deploying from the BroilerOS GitHub repository. Use HTTPS, protected deployment branches, reviewed changes, health checks and a rollback procedure.
 - Validate every request at runtime with Fastify route schemas (JSON Schema/TypeBox); TypeScript compile-time types are not a security boundary. Never accept user-supplied schemas for compilation.
 - Store Supabase secret/service-role keys, database credentials and all other secrets only in Render's protected environment configuration or an approved secret manager. Never commit secrets or put them in frontend-exposed `VITE_*` variables.
@@ -117,12 +117,12 @@ Supporting services must have explicit boundaries:
 Do not allow browser code to connect directly to the production database.
 
 ### Selected Supabase data-access controls
-See [Backend Structure and Authentication-to-Database Request Flow](./BACKEND_STRUCTURE_AND_AUTH_FLOW.md) for the full folder map, cookie-based BFF session lifecycle, CSRF design, Fastify plugin order and end-to-end request sequence.
+See [Backend Structure and Authentication-to-Database Request Flow](./BACKEND_STRUCTURE_AND_AUTH_FLOW.md) for the full folder map, opaque-cookie BFF session lifecycle, CSRF design, Fastify plugin order and end-to-end request sequence.
 
 
 BroilerOS uses a Backend-for-Frontend (BFF) session pattern. The PWA calls Fastify using a server-managed HttpOnly session cookie; it does not receive Supabase access/refresh tokens and does not issue application data queries directly to Supabase.
 
-- Fastify resolves and verifies the cookie-backed Supabase Auth session using a supported server-side session adapter. Do not trust `getSession().user` alone or decoded-but-unverified JWT claims.
+- Fastify hashes the opaque browser cookie and resolves the matching active row in the private BroilerOS session registry. Supabase provider tokens are encrypted server-side; the registry, not a token-bearing cookie adapter, controls application session validity. Verify JWT claims/signature and current registry/account state on protected requests; do not trust `getSession().user` alone or decoded-but-unverified claims.
 - After verification, construct a request-scoped Supabase client that carries that request's verified user access token. Ordinary farmer reads/writes must use this client so PostgreSQL sees the authenticated user's identity and evaluates RLS with `auth.uid()`.
 - Never use a service-role/secret-key client for ordinary farmer CRUD. Keep any privileged client isolated in a server-only module with narrow operations, explicit authorization checks and audit logging.
 - Do not accept caller-supplied user IDs or roles as authority. Derive identity from the verified token; derive farm access from trusted database relationships and enforce it in both service logic and RLS.
@@ -246,33 +246,27 @@ Authentication answers: **who is making this request?** It does not by itself an
 
 ### 5.1 Account lifecycle
 
-Before production, implement and test:
-
-- Registration or invitation flow according to the approved sign-in method.
-- Sign-in and sign-out.
-- Session renewal/expiry.
-- Password recovery or the approved account-recovery mechanism.
-- Account disable/suspension.
-- Password or credential change.
-- Session revocation after password reset, account disable or suspected compromise.
-- Duplicate/normalized identifier handling.
-
-Supabase Auth email/password is selected as the initial sign-in method. Email verification and password-recovery policy remain to be finalized. Do not add SMS or phone OTP.
+Implement and test the adopted account lifecycle: farmer email/password
+self-registration; invitation-only administrator accounts; mandatory email
+verification before private farm APIs; email-only recovery with generic
+responses; email-change verification; and BroilerOS session revocation after a
+successful password reset. A definitive failed password update preserves
+existing sessions. The adopted email-link target is 24 hours, but effective
+local/hosted Supabase expiry remains unverified. Refer to the
+[Phase 4 plan](./PHASE_4_AUTHENTICATION_AND_SESSIONS.md) for the full callback,
+session, failure-recovery, and approval-gate requirements. Do not add SMS or
+phone OTP.
 
 ### 5.2 Password handling
 
-If password authentication is selected:
-
-- Store only a password hash, never plaintext or reversibly encrypted passwords.
-- Use a maintained password-hashing implementation such as Argon2id, with parameters appropriate to the production environment and reviewed at implementation time.
-- Do not implement a custom password-hashing algorithm.
-- Never log passwords, password-reset tokens or authentication request bodies.
-- Rate-limit repeated login and recovery attempts.
-- Use generic recovery responses so an attacker cannot easily enumerate registered accounts.
-- Require re-authentication for particularly sensitive account changes where appropriate.
-- Avoid arbitrary password-composition rules that encourage predictable passwords; use a current, documented password policy and compromised-password protections where practical.
-
-If an external identity provider is chosen instead, document its account lifecycle, recovery, session and revocation behavior. Do not build a second password system alongside it without a clear requirement.
+Supabase Auth is the selected email/password provider and owns password
+storage, hashing, verification, and its password policy. BroilerOS must not
+store password hashes or implement a parallel password system. Never log
+passwords, recovery tokens, or authentication request bodies. Rate-limit
+sign-in and recovery, use generic recovery responses, and require
+reauthentication for sensitive account changes where appropriate. If the
+identity provider is changed later, document and approve that change before
+introducing any application-owned credential storage.
 
 ### 5.3 Browser/PWA session security
 
@@ -771,7 +765,7 @@ The security foundation is ready for a controlled farmer pilot only when:
 - Farmers may self-register without an invitation.
 - Administrator accounts are invitation-only. Public registration must not accept a user-selected administrator role; trusted server-side authorization controls invitations and role grants.
 - Email verification is mandatory before private farm functionality. Unverified users may access public information, but cannot create farms or access private farm records. Enforce this at the API and database authorization boundaries, not only in the UI.
-- Verification uses an email link that expires after 24 hours. Verify the actual Supabase Auth setting and callback behavior before release.
+- The adopted verification-link target is 24 hours. The effective local and hosted Supabase expiry is unknown until inspected and tested; do not state that the provider currently enforces 24 hours or change the adopted target based on a documentation default alone.
 - Successful verification automatically establishes the persistent server-managed Fastify BFF session. Supabase access/refresh tokens must not be exposed to browser JavaScript.
 - Password recovery is email-only; SMS authentication and recovery are excluded. Recovery responses must not reveal whether an account exists.
 - Successful password reset revokes existing sessions; the user signs in again.
@@ -779,7 +773,7 @@ The security foundation is ready for a controlled farmer pilot only when:
 - Supabase Auth handles password storage and verification. BroilerOS must not store plaintext passwords or create a parallel password system.
 - Email verification proves mailbox control only; it is not identity, farm-ownership or professional-qualification verification.
 
-**Required security tests:** unverified direct API access is denied; public farmer registration cannot grant admin privileges; verification expiry is 24 hours; successful verification creates the intended persistent BFF session; password reset invalidates existing sessions; email change remains unverified until the replacement address is verified; no SMS path exists.
+**Required security tests:** unverified direct API access is denied; public farmer registration cannot grant admin privileges; inspect and test the effective local/hosted expiry around the boundary for confirmation, recovery, email changes and invitations against the adopted 24-hour target; successful verification creates the intended persistent BFF session; successful password reset invalidates existing sessions while definitive failure preserves them; email change remains unverified until the replacement address is verified; no SMS path exists.
 
 The detailed workflow and acceptance criteria are in [Backend Folder Structure and Authentication-to-Database Request Flow](./BACKEND_STRUCTURE_AND_AUTH_FLOW.md), under “Adopted account registration and email verification policy”. These are approved requirements, not implemented controls.
 

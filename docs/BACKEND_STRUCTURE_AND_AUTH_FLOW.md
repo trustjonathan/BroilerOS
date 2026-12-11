@@ -117,7 +117,9 @@ BroilerOS/
 │   │   │   │   ├── auth-client.ts    # Supabase Auth client for sign-in/recovery
 │   │   │   │   ├── user-client.ts    # Creates user-scoped client per request
 │   │   │   │   ├── admin-client.ts   # Isolated privileged client; narrow use only
-│   │   │   │   └── cookie-storage.ts # Server-side session cookie storage adapter
+│   │   │   ├── auth/
+│   │   │   │   ├── session-registry.ts # Private session lookup and persistence
+│   │   │   │   └── refresh-coordinator.ts # Fenced provider-token refresh flow
 │   │   │   ├── errors/
 │   │   │   │   ├── app-error.ts
 │   │   │   │   └── supabase-error.ts
@@ -215,7 +217,7 @@ The existing root `package.json` remains the frontend package. The backend gets 
 | `lib/supabase/auth-client.ts` | Perform Supabase Auth operations with publishable key | Use service-role key for sign-in |
 | `lib/supabase/user-client.ts` | Create a request-scoped client carrying one user's verified JWT | Share mutable user auth state across requests |
 | `lib/supabase/admin-client.ts` | Expose narrowly defined privileged operations | Become the default repository client |
-| `lib/supabase/cookie-storage.ts` | Persist/refresh the Supabase session in secure server-managed cookies | Expose tokens to frontend JavaScript |
+| `lib/auth/session-registry.ts` | Resolve opaque cookie hashes and coordinate encrypted server-side provider credentials and BroilerOS session state | Store provider tokens in browser cookies or refresh outside the fenced coordinator |
 | `modules/*/*.routes.ts` | Define HTTP paths, schemas, status codes and call services | Contain SQL or complex business rules |
 | `modules/*/*.schemas.ts` | TypeBox request/response validation schemas | Accept arbitrary SQL, raw filters or client-selected permissions |
 | `modules/*/*.service.ts` | Business rules, authorization decisions, transaction orchestration | Trust client-supplied ownership |
@@ -284,7 +286,8 @@ Admin screens use the same Fastify API and authentication foundation as farmer s
 
 The PWA communicates with Fastify, and Fastify communicates with Supabase. Supabase Auth is used for identity, but the browser does not directly manage Supabase access or refresh tokens.
 
-The browser receives a secure session cookie and a separate CSRF token. The session cookie is:
+The browser receives only a random opaque identifier in the secure session
+cookie and a separate CSRF token. The cookie is:
 
 - `HttpOnly`: JavaScript cannot read the authentication session.
 - `Secure`: sent only over HTTPS in deployed environments.
@@ -293,7 +296,14 @@ The browser receives a secure session cookie and a separate CSRF token. The sess
 - Host-only; do not set a broad parent-domain cookie unless a reviewed deployment requirement proves it necessary.
 - Given an expiry consistent with the approved Supabase session policy.
 
-The API must use a cookie-backed Supabase session storage adapter that correctly handles Supabase session serialization, cookie chunking, refresh-token rotation and cookie clearing. Do not hand-roll token parsing or invent a cookie format. Evaluate the current Supabase-supported cookie helper approach and pin/test the chosen package version before production. If the frontend and API are not same-site, reassess cookie SameSite/CORS behavior before deployment; do not casually switch to permissive cross-site cookies.
+Store only the cookie identifier's SHA-256 hash in the private BroilerOS
+session registry; keep Supabase provider tokens encrypted server-side. Do not
+use a token-bearing Supabase SSR cookie adapter or expose provider tokens to
+browser JavaScript. The refresh coordinator and durable session registry
+described in the [Phase 4 authentication plan](./PHASE_4_AUTHENTICATION_AND_SESSIONS.md)
+own refresh, rotation and revocation. If the frontend and API are not
+same-site, reassess cookie SameSite/CORS behavior before deployment; do not
+casually switch to permissive cross-site cookies.
 
 **Why HttpOnly is appropriate here:** the PWA is not a Supabase client and does not need to read access or refresh tokens. It only calls the Fastify API. Therefore the server can own session refresh and forward the user's access token to Supabase without exposing tokens to browser JavaScript. This is a BFF design, not the usual browser-direct Supabase client pattern.
 
@@ -321,7 +331,7 @@ BroilerOS is designed for farmers who may use the app intermittently and should 
 - The 180-day absolute limit is measured from the original sign-in and is not extended by routine activity. When it is reached, the farmer must authenticate again.
 - Cookie expiry and the authoritative server-side session expiry must agree. A browser cookie must never keep an expired or revoked server session alive.
 - The backend must validate the session on protected requests. Possession of a cookie alone is not sufficient authorization; resource ownership and permissions are checked separately.
-- Session renewal and Supabase refresh-token rotation must be handled by a tested, supported server-side adapter. Concurrent requests must not cause refresh-token rotation races that unexpectedly log the farmer out.
+- Session renewal and Supabase refresh-token rotation must use the durable server-side session registry and the single fenced refresh coordinator. Concurrent requests must not cause refresh-token rotation races that unexpectedly log the farmer out.
 - Expired, revoked, malformed or unverifiable sessions are rejected. The API returns an unauthenticated response and the PWA asks the farmer to sign in again.
 
 **Security boundaries**
@@ -333,7 +343,7 @@ BroilerOS is designed for farmers who may use the app intermittently and should 
 - On shared or public devices, users should sign out when finished. Persistent login is intended for a farmer's own device, not unattended shared devices.
 - Reauthentication for high-risk actions is an additional security check; it does not shorten the ordinary session lifetime for routine farm work.
 
-These durations are the adopted initial product policy. They are not claimed to be Supabase defaults. Before production, verify that the chosen Supabase Auth configuration, cookie/session adapter and server-side session store can enforce both limits reliably. If the underlying provider imposes a shorter limit, document and resolve that mismatch rather than silently promising a longer session.
+These durations are the adopted initial product policy. They are not claimed to be Supabase defaults. Before production, verify that the chosen Supabase Auth configuration and server-side session registry can enforce both limits reliably. If the underlying provider imposes a shorter limit, document and resolve that mismatch rather than silently promising a longer session.
 
 ### 3.2 Sign-in sequence
 
@@ -357,8 +367,8 @@ Supabase Auth validates credentials
 Session returned to Fastify
           |
           v
-Server-side cookie adapter writes
-HttpOnly + Secure + SameSite cookie(s)
+Server persists provider tokens encrypted in the session registry
+and issues only an opaque HttpOnly + Secure + SameSite cookie
           |
           v
 PWA receives success + safe profile DTO
@@ -377,12 +387,12 @@ Detailed requirements:
 4. Call Supabase Auth using the project URL and publishable key; never use a secret/service-role key to authenticate ordinary users.
 5. If credentials are invalid, return a generic authentication error. Do not reveal whether an email address exists.
 6. If email verification is configured as mandatory, an unverified account must not receive an application session with private-data access.
-7. Store the returned session using the approved server-side cookie adapter. Do not return access/refresh tokens in JSON.
+7. Persist the provider credentials encrypted in the server-side session registry and issue only the opaque BroilerOS cookie. Do not return access/refresh tokens in JSON.
 8. Return only a safe response such as account ID, display name, and the minimum profile fields needed by the UI. Never return internal admin grants as editable client state.
 9. Set `Cache-Control: no-store` on authentication/session responses.
 10. Record security-relevant login metadata without recording passwords, tokens or unnecessary personal data.
 
-Registration, email verification, password reset delivery and recovery callback behavior must follow the approved account lifecycle. Email/password is selected; the exact verification and recovery policies still require an explicit decision. SMS is excluded.
+Registration, verification and recovery follow the adopted account lifecycle: farmers self-register with email/password; verified email is required before private farm APIs; recovery is email-only and returns generic responses; and successful password reset revokes existing BroilerOS sessions. The adopted verification-link target is 24 hours, but the effective local and hosted Supabase expiry is unknown until inspected and tested. Do not claim provider behavior is verified or implement the unapproved pre-update revocation proposal. SMS is excluded.
 
 ### 3.3 Authenticated API request sequence
 
@@ -398,11 +408,11 @@ This is the central request path for farmer and admin data:
 3. Authentication hook reads session cookie
                          |
                          v
-4. Cookie-backed Supabase Auth client resolves/refreshes session
+4. Restricted session-registry lookup validates the BroilerOS session
                          |
                          v
-5. Verify identity with Supabase Auth
-   (use a verified-claims/user method; never trust getSession().user alone)
+5. Verify the provider JWT and match subject/session ID to the registry;
+   refresh only through the fenced refresh coordinator when required
                          |
                          v
 6. Attach trusted request context:
@@ -429,7 +439,7 @@ This is the central request path for farmer and admin data:
 
 **Identity verification:** the backend must not trust a user object obtained only from an unverified session object. Use the Supabase Auth verification method supported by the selected client version (for example, `getClaims()` for verified JWT claims or `getUser()` when a fresh Auth-server user record is required). Use `getSession()` only to retrieve the raw session/token after verification, not as proof that a cookie-supplied identity is valid. Test expired, malformed, tampered and revoked sessions.
 
-**Session refresh:** the server-side session adapter must refresh expired/near-expiry access tokens using the refresh token and write the rotated session back through `Set-Cookie`. Supabase refresh tokens rotate; concurrent requests carrying the same old refresh token must be tested. The implementation must use the supported refresh flow and avoid two independent refresh paths racing for the same session. Apply `Cache-Control: private, no-store` to responses that may set refreshed authentication cookies. Never cache an authenticated response in a shared CDN or service-worker cache.
+**Session refresh:** only the fenced coordinator may refresh provider tokens. It must persist encrypted rotated credentials to the active registry row before using them; the opaque cookie does not carry provider tokens and is not rewritten to store rotated credentials. Supabase refresh tokens rotate, so per-session concurrency, ambiguous outcomes and restart recovery must follow the [Phase 4 refresh protocol](./PHASE_4_AUTHENTICATION_AND_SESSIONS.md). Apply `Cache-Control: private, no-store` to authentication/session responses. Never cache an authenticated response in a shared CDN or service-worker cache.
 
 ### 3.4 Trusted request context
 
@@ -440,7 +450,7 @@ type AuthenticatedRequestContext = {
   userId: string;
   email: string | null;
   supabase: SupabaseClient<Database>;
-  authMethod: "supabase-cookie-session";
+  authMethod: "broileros-opaque-session";
 };
 ```
 
@@ -473,26 +483,25 @@ For admin operations, the service checks the specific permission (for example, g
 
 1. PWA sends `POST /api/v1/auth/logout` with the session cookie and CSRF header.
 2. Fastify resolves the current session.
-3. Auth service signs out the current session using the appropriate local-session scope.
-4. Cookie adapter clears all session cookie chunks with matching path/security attributes.
-5. Response is `204 No Content` or a documented success envelope, with `Cache-Control: no-store`.
-6. PWA clears in-memory user/profile data and returns to the sign-in screen.
+3. Commit immediate revocation of the current BroilerOS registry row and preserve any encrypted provider-revocation job.
+4. Attempt Supabase provider-session revocation with explicit local scope; report failure separately and never claim provider revocation until confirmed.
+5. Clear the single opaque cookie using matching path/security attributes.
+6. Response is `204 No Content` or a documented result, with `Cache-Control: no-store`.
+7. PWA clears in-memory user/profile data and returns to the sign-in screen.
 
 A local-device sign-out must not unintentionally sign the user out of every device unless global sign-out is an explicit product action.
 
 ### 3.7 Password recovery and email verification
 
-The initial authentication method is email/password. The following details remain gated and must be decided before release:
-
-- Whether registration is open, invitation-only or admin-provisioned.
-- Whether email verification is mandatory before private-data access.
-- Password reset link expiry and callback route.
-- Whether reset tokens are single-use and how reset completion invalidates existing sessions.
-- Supabase Auth rate limits and any additional Fastify limits.
-- Support process for a user who loses access to their email.
-- Whether sessions are revoked after password change or account suspension.
-
-Do not implement SMS OTP, SMS recovery or a phone-based login path.
+The adopted account lifecycle is email/password self-registration for farmers,
+mandatory email verification before private farm APIs, email-only recovery
+with generic responses, and revocation of BroilerOS sessions after a
+successful password reset. The adopted verification-link target is 24 hours,
+but the effective local and hosted Supabase expiry is unknown until inspected
+and tested. The scanner-safe callback, reset sequence, and remaining approval
+gates are specified in the [Phase 4 plan](./PHASE_4_AUTHENTICATION_AND_SESSIONS.md).
+Do not treat planned behavior as configured or implemented. SMS OTP, SMS
+recovery and phone login are out of scope.
 
 ---
 
@@ -704,7 +713,7 @@ src/
 On PWA startup:
 
 1. Call `GET /api/v1/auth/me` with credentials included.
-2. Fastify reads and verifies the cookie-backed session.
+2. Fastify hashes the opaque cookie identifier and validates the matching active BroilerOS registry row, expiry, account state and provider JWT.
 3. If valid, return the safe current-user/profile DTO and any non-sensitive UI capability hints.
 4. If absent/expired/revoked, return `401`; the PWA shows the signed-out state.
 5. The API remains the authority for every operation even if the frontend has cached a profile or capability hint.
@@ -789,9 +798,12 @@ These tests are release gates, not optional later improvements.
 - Browser JavaScript cannot read the session cookie.
 - Access/refresh tokens never appear in JSON responses, URLs, localStorage, logs or analytics.
 - Missing, malformed, tampered, expired and revoked sessions are rejected.
-- Expired access tokens refresh correctly and updated cookies reach the browser.
+- Near-expiry/expired provider tokens refresh only through the fenced
+  coordinator; rotated credentials are durably persisted before use, while the
+  browser receives no provider tokens.
 - Refresh-token rotation is tested under simultaneous requests and multiple backend instances.
-- Logout clears all session cookie chunks and invalidates the intended session scope.
+- Logout immediately denies the current BroilerOS session and clears its
+  opaque cookie; provider revocation is tracked and reported separately.
 - Password reset and account suspension behavior are tested after those policies are approved.
 
 ### 10.2 Authorization and RLS tests
@@ -838,7 +850,7 @@ Implement the foundation in this order. Do not begin with all farmer modules at 
 |---|---|---|
 | 1 | Create `backend/` package, TypeScript config, Fastify app/server and validated environment | API starts locally; health endpoint works; no secrets in source |
 | 2 | Add request ID, logger, cookie, CORS, CSRF, rate-limit and error plugins | Security middleware tests pass |
-| 3 | Implement Supabase Auth client and cookie-backed session adapter | Login/logout/session refresh tests pass |
+| 3 | Implement Supabase Auth client, opaque-cookie issuance and private session registry | Login/logout/session lookup tests pass; browser receives no provider tokens |
 | 4 | Implement authentication hook and trusted request context | Invalid sessions rejected; concurrent users remain isolated |
 | 5 | Implement user-scoped Supabase client and generated database types | Every normal request uses caller identity; no global mutable auth client |
 | 6 | Create initial schema, grants and RLS migrations | Clean reset and RLS test suite pass |
@@ -865,20 +877,26 @@ Implement the foundation in this order. Do not begin with all farmer modules at 
 
 ## 12. Decisions still requiring explicit approval
 
-This blueprint settles the structural pattern, but the following operational/product decisions remain open and must not be silently invented:
+The adopted account lifecycle and opaque-cookie BFF architecture are recorded
+in this document and the [Phase 4 plan](./PHASE_4_AUTHENTICATION_AND_SESSIONS.md).
+They remain unimplemented; do not reopen or silently alter the adopted
+registration, verification, recovery, password-reset, or session-lifetime
+requirements.
 
-1. Whether registration is open, invitation-only or admin-provisioned.
-2. Email verification policy and when an account becomes active.
-3. Password recovery expiry, callback and account-support process.
-4. Supabase session lifetime and refresh/revocation settings.
-5. Final same-site production domains for the PWA and API.
-6. Exact cookie/session helper package and version after a Fastify compatibility test; Supabase SSR cookie helpers must be reviewed for current stability before adoption.
-7. Final CSRF token implementation and package.
-8. Final admin permission matrix, role provisioning and support-access rules.
-9. Farm ownership versus shared-farm membership rules.
-10. Whether buyers may browse marketplace listings without signing in.
-11. Which modules and API endpoints belong in the first production release.
-12. Whether any privileged service-role operation is actually needed after RLS and user-scoped operations are implemented.
+Phase 4 approval gates remain open for the final email expiry after runtime
+verification; PostgreSQL session-role/connection and retention choices;
+production JWT signing and hosting; administrator permissions/MFA recovery;
+device-management scope; and password-reset failure recovery. The Phase 4 plan
+is authoritative for gate status and implementation consequences.
+
+Other backend decisions remain open and must not be silently invented:
+
+1. Final same-site production domains for the PWA and API.
+2. Final CSRF token implementation and compatible package.
+3. Farm ownership versus shared-farm membership rules.
+4. Whether buyers may browse marketplace listings without signing in.
+5. Which modules and API endpoints belong in the first production release.
+6. Whether any privileged service-role operation is actually needed after RLS and user-scoped operations are implemented.
 
 Until a decision is approved, use restrictive defaults: deny access, keep the route disabled, or leave the capability out of the live release.
 
@@ -911,7 +929,7 @@ Until a decision is approved, use restrictive defaults: deny access, keep the ro
 
 - Email verification is mandatory before a user can access private farm functionality.
 - Verification is completed through an email verification link.
-- A verification link expires 24 hours after it is issued. The implementation must configure and test the provider's actual link lifetime; do not claim this behavior until verified in the deployed Supabase Auth configuration.
+- The adopted verification-link target is 24 hours. The effective local and hosted Supabase expiry remains unknown until inspected and tested; do not claim the provider currently enforces 24 hours or change the adopted target based on a documentation default alone.
 - Successful verification should automatically establish the user's persistent authenticated session through the Fastify BFF, so the user is not required to complete a separate sign-in immediately after verifying.
 - Until verification succeeds, the user may access public information, including public knowledge content and the public onboarding experience.
 - Until verification succeeds, the user must not create farms or create, read, update, or otherwise access private farm records or other private farm functionality. Backend authorization must enforce this restriction; hiding buttons or routes in the PWA is not sufficient.
@@ -936,12 +954,12 @@ Before this policy is considered implemented, verify all of the following:
 1. Public farmer registration works without an invitation.
 2. Public registration cannot create or assign an administrator account or role.
 3. An unverified account can access public information but is denied private farm endpoints, including direct API requests.
-4. A verification link expires at 24 hours in the actual Supabase Auth configuration.
+4. Inspect and test the effective local and hosted expiry around the boundary for confirmation, recovery, email changes and invitations against the adopted 24-hour target.
 5. A valid verification callback establishes the persistent server-managed BFF session without exposing access or refresh tokens to browser JavaScript.
 6. Expired, invalid, replayed and already-consumed verification links are handled safely and clearly.
 7. Password recovery is email-only, avoids account enumeration, and a successful reset revokes existing sessions.
 8. An email change is not treated as complete until the new address is verified.
 9. No SMS provider, SMS OTP, or SMS recovery path is introduced by this policy.
 
-These requirements must be tested against the actual Supabase Auth configuration, Fastify cookie/session adapter, and deployed callback origins. The adopted farmer session lifetime policy in section 3.1.1 remains applicable after verification: persistent session, 90-day rolling inactivity expiry and 180-day absolute maximum age.
+These requirements must be tested against actual local and hosted Supabase Auth configuration, the opaque-cookie session registry, refresh coordinator, and deployed callback origins. The adopted farmer session lifetime policy in section 3.1.1 remains applicable after verification: persistent session, 90-day rolling inactivity expiry and 180-day absolute maximum age.
 

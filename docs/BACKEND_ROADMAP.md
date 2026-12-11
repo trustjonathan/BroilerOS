@@ -196,7 +196,7 @@ Complete and record an ADR (Architecture Decision Record) for each item:
 
 **Selected client:** `@supabase/supabase-js` in the Fastify backend. Use the Supabase Data API from the server rather than opening a general-purpose PostgreSQL connection pool for ordinary application reads and writes.
 
-- Use the selected BFF session design: the PWA sends an HttpOnly session cookie to Fastify; the server-side session adapter resolves/refreshes the Supabase Auth session. The browser does not receive Supabase access or refresh tokens.
+- Use the selected BFF session design: the PWA sends only an opaque HttpOnly session identifier to Fastify; the private durable registry validates the BroilerOS session and stores encrypted provider credentials. All refreshes use the fenced server-side coordinator. The browser does not receive Supabase access or refresh tokens.
 - After session verification, create a request-scoped Supabase client and forward that request's verified access token in its `Authorization` header. Disable browser-style session persistence and never share mutable user auth state between requests.
 - Verify identity with the Supabase Auth method supported by the pinned client version (for example, verified `getClaims()` or `getUser()` where a fresh Auth-server record is required). Never trust `getSession().user` alone or a JWT merely because it can be decoded locally.
 - Ordinary farmer queries and writes must run under the caller's JWT and PostgreSQL `authenticated` role so `auth.uid()` and RLS policies enforce row access. Service-layer checks must still verify farm membership/ownership and business permissions.
@@ -446,7 +446,18 @@ The routes below are a proposed API surface to be reviewed against the final dom
 - `POST /api/v1/auth/password/reset`
 - `GET /api/v1/me`
 
-Use the selected BFF pattern: a server-managed HttpOnly, Secure, SameSite cookie; the PWA calls Fastify with credentials included and never receives Supabase tokens. Require CSRF protection for state-changing requests and exact-origin CORS. The precise cookie helper/version must pass a Fastify compatibility and refresh-rotation test before production. Password reset/verification policy remains gated; SMS is excluded. See [Backend Structure and Authentication-to-Database Request Flow](./BACKEND_STRUCTURE_AND_AUTH_FLOW.md).
+Use the selected opaque-cookie BFF pattern: a host-only HttpOnly, Secure,
+SameSite cookie contains only a random session identifier; Fastify validates it
+against the private durable session registry, which keeps encrypted provider
+credentials and serializes refresh. The PWA calls Fastify with credentials
+included and never receives Supabase tokens. Require CSRF protection for
+state-changing requests and exact-origin CORS. Select and test compatible
+cookie/security plugin versions before production. Farmer registration,
+verification and email-only recovery policies are adopted; the effective
+email-link expiry remains unverified, and password reset revokes sessions only
+after confirmed success. SMS is excluded. See [Backend Structure and
+Authentication-to-Database Request Flow](./BACKEND_STRUCTURE_AND_AUTH_FLOW.md)
+and the [Phase 4 plan](./PHASE_4_AUTHENTICATION_AND_SESSIONS.md).
 
 **Farmer workspace**
 - `GET /api/v1/workspace` — aggregate snapshot for the current user's permitted farm context.
@@ -943,13 +954,19 @@ The backend phase is complete only when:
 - Farmers can register themselves without an invitation.
 - Administrator accounts are invitation-only; public registration cannot assign admin privileges.
 - Email verification is mandatory before private farm functionality. Unverified users can access public information but cannot create farms or access private farm records.
-- Verification links expire after 24 hours.
+- The adopted verification-link target is 24 hours; the effective local and hosted Supabase expiry remains unknown until inspected and tested.
 - Successful verification automatically establishes the persistent server-managed BFF login session.
 - Password recovery is email-only; SMS is excluded. Successful password reset revokes existing sessions.
 - Changing an email address requires verification of the new address.
 - Supabase Auth handles password storage and verification; email verification establishes mailbox control, not identity or farm ownership.
 
-Implementation must verify the 24-hour expiry in Supabase Auth, the verification callback and automatic cookie-session establishment, backend enforcement of the unverified-user access gate, session revocation after reset, and new-address verification. These policies are not live until implemented and tested.
+Implementation must inspect and test the effective local and hosted expiry for
+confirmation, recovery, email changes, and invitations against the adopted
+24-hour target; verify the scanner-safe callback and automatic opaque-cookie
+session establishment; enforce the unverified-user access gate; revoke
+BroilerOS sessions only after confirmed password-reset success; and require
+new-address verification. These policies are not live until implemented and
+tested.
 
 See [Backend Folder Structure and Authentication-to-Database Request Flow](./BACKEND_STRUCTURE_AND_AUTH_FLOW.md) for the detailed flow and acceptance criteria.
 

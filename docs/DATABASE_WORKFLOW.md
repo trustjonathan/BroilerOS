@@ -3,7 +3,7 @@
 **Status:** Database design and workflow specification — not an implemented schema  
 **Repository:** `trustjonathan/BroilerOS`  
 **Last reviewed:** 2026-12-08  
-**Related documents:** [Backend Roadmap](./BACKEND_ROADMAP.md) · [Security Architecture](./SECURITY_ARCHITECTURE.md) · [Architecture](./ARCHITECTURE.md) · [Backend Structure and Authentication Flow](./BACKEND_STRUCTURE_AND_AUTH_FLOW.md)
+**Related documents:** [Backend Roadmap](./BACKEND_ROADMAP.md) · [Security Architecture](./SECURITY_ARCHITECTURE.md) · [Architecture](./ARCHITECTURE.md) · [Backend Structure and Authentication Flow](./BACKEND_STRUCTURE_AND_AUTH_FLOW.md) · [Phase 3 CLI and Migration Workflow](./PHASE_3_SUPABASE_CLI_AND_MIGRATIONS.md)
 
 > This document translates the existing frontend data contracts and approved security principles into a database workflow. It is not a migration file and does not claim that a database, authentication provider, RLS policy or backend already exists. The project has selected **Supabase as its managed PostgreSQL service**. This document therefore treats PostgreSQL and native PostgreSQL RLS as the target database platform. The backend uses TypeScript on Node.js with Fastify, deployed to Render. The selected initial sign-in method is **Supabase Auth email/password**. The Fastify TypeScript backend is deployed to Render from the GitHub repository. The selected data-access client is `@supabase/supabase-js`, used server-side with request-scoped user JWTs for normal data operations. The selected migration system is Supabase CLI with version-controlled SQL files under `supabase/migrations/`. Notification authorization and triggering must be enforced by trusted server-side logic; notification channels and delivery providers remain separately gated. SMS is not in scope. Do not claim any Supabase project, schema, policy or authentication flow is already deployed.
 
@@ -593,14 +593,22 @@ Authentication is the process of establishing the identity making a request. Aut
 7. Session is issued securely after the required checks.
 8. Audit/security event is recorded without storing credentials.
 
-Supabase Auth email/password is selected as the initial sign-in method. Email verification and password-recovery policy remain to be finalized. Do not add SMS or phone OTP.
+Supabase Auth email/password is selected as the identity provider. Farmers
+self-register, verified email is required before private farm APIs, recovery is
+email-only with generic responses, and successful password reset revokes
+BroilerOS sessions. The adopted email-link target is 24 hours, but effective
+local/hosted expiry remains unverified. Follow the [Phase 4 plan](./PHASE_4_AUTHENTICATION_AND_SESSIONS.md)
+for the complete callback and approval-gate requirements. Do not add SMS or
+phone OTP.
 
 ### 5.2 Sign-in
 
 1. PWA sends email/password over HTTPS to `POST /api/v1/auth/login`.
 2. Fastify validates input and rate-limits the request.
 3. Auth service calls Supabase Auth email/password and applies the approved account verification/status rules.
-4. Backend stores the returned Supabase session in a server-managed HttpOnly, Secure, SameSite cookie using the approved cookie storage adapter.
+4. Backend stores Supabase provider credentials encrypted in the private
+   session registry and sets only a random opaque identifier in the host-only
+   HttpOnly, Secure, SameSite cookie.
 5. Browser receives no access/refresh tokens in JSON; subsequent PWA requests send the cookie to Fastify.
 6. Fastify resolves and verifies the session, then derives identity from the verified Supabase user.
 7. Farmer workspace data is fetched only after farm/resource authorization succeeds.
@@ -609,25 +617,35 @@ Never accept `userId`, `role`, `farmId` or `isAdmin` in the sign-in response as 
 
 ### 5.3 Sign-out, expiry and revocation
 
-1. Sign out the current Supabase session using the approved local-session scope.
-2. Clear all session cookie chunks using matching cookie attributes.
-3. Clear private in-memory workspace state.
-4. Clear any user-scoped local/offline data according to the offline policy.
-5. Ensure another account on the same device cannot see the previous account's data.
-6. Reject the old session on the next API call.
+1. Revoke the current BroilerOS registry row first and durably queue encrypted
+   provider credentials for revocation.
+2. Attempt provider-session revocation with explicit local scope; report
+   provider revocation separately from immediate BroilerOS denial.
+3. Clear the opaque session cookie using matching attributes.
+4. Clear private in-memory workspace state.
+5. Clear any user-scoped local/offline data according to the offline policy.
+6. Ensure another account on the same device cannot see the previous account's data.
+7. Reject the old session on the next API call.
 
 Revoke sessions after account disable, password recovery/change where policy requires, suspected compromise and admin privilege revocation.
 
-### 5.4 Password/recovery workflow if password auth is selected
+### 5.4 Password/recovery workflow
 
-- Use a maintained password hashing algorithm such as Argon2id with reviewed parameters.
-- Never store plaintext or reversible passwords.
-- Recovery tokens must be random, single-use, time-limited and stored as hashes/references where appropriate.
+- Supabase Auth owns password storage, hashing and verification. Do not add an
+  application password hash or parallel password system.
+- Recovery tokens must be random, single-use and time-limited; keep any
+  callback credential server-side and follow the scanner-safe callback in the
+  Phase 4 plan.
 - Use generic responses that do not disclose whether an account exists.
 - Rate-limit recovery and sign-in.
 - Do not log passwords or recovery tokens.
-- Revoke relevant sessions after successful recovery.
-- Do not select a recovery delivery channel until the sign-in method and operational cost are approved.
+- After a confirmed successful password reset, revoke BroilerOS sessions and
+  require fresh sign-in. A definitive failed update preserves existing
+  sessions; ambiguous outcomes and local-revocation failures must follow the
+  approved fail-closed recovery path.
+- The adopted verification-link target is 24 hours; inspect and test the
+  effective local and hosted values across confirmation, recovery, email
+  changes and invitations before claiming provider enforcement.
 
 ### 5.5 Admin authentication
 
@@ -1198,12 +1216,15 @@ Rules:
 
 ### 9.1 Selected data-access implementation
 
-**Decision:** use `@supabase/supabase-js` in the Fastify backend. Do not add an ORM or a second SQL query builder to the initial implementation. The PWA uses the cookie-based BFF session described in [Backend Structure and Authentication-to-Database Request Flow](./BACKEND_STRUCTURE_AND_AUTH_FLOW.md); it never sends a Supabase access token directly.
+**Decision:** use `@supabase/supabase-js` in the Fastify backend. Do not add an ORM or a second SQL query builder to the initial implementation. The PWA uses the opaque-cookie BFF session described in [Backend Structure and Authentication-to-Database Request Flow](./BACKEND_STRUCTURE_AND_AUTH_FLOW.md); it never sends a Supabase access token directly.
 
 Request flow for ordinary farmer data:
 
 1. The PWA sends an HTTPS request to Fastify with its HttpOnly session cookie and, for state-changing requests, the required CSRF token/header.
-2. A Fastify authentication hook resolves the cookie-backed session using the approved server-side Supabase session adapter. It verifies identity using a supported verified-claims/user method; it does not trust `getSession().user` alone.
+2. A Fastify authentication hook hashes the opaque cookie identifier and
+   resolves the matching active BroilerOS registry row. It validates account
+   status and the provider JWT; provider credentials remain encrypted in the
+   private server-side registry. It does not trust `getSession().user` alone.
 3. After session verification, the hook creates or supplies a request-scoped Supabase client configured with that user's verified access token. Do not share a mutable Authorization header/client between concurrent users.
 4. Route handler validates the request with its TypeBox/JSON Schema.
 5. Service derives the actor from the verified request identity, checks the requested operation and farm/resource permissions, then calls a domain repository.
@@ -1519,7 +1540,7 @@ These items are intentionally unresolved. Do not guess them.
 
 ### Platform and operations
 31. Selected: the PWA calls the Fastify API; Fastify uses request-scoped `@supabase/supabase-js` clients carrying the verified user's JWT for normal operations.
-32. Supabase Auth email/password is selected; decide email verification, password reset policy, rate limits and session lifecycle.
+32. Supabase Auth email/password is selected; farmer verification, email-only recovery, post-success reset revocation, and 90/180-day session lifetimes are adopted. Effective email expiry, reset failure recovery, runtime-role proof, and other Phase 4 approval gates remain open; see the [Phase 4 plan](./PHASE_4_AUTHENTICATION_AND_SESSIONS.md).
 33. Selected: Supabase CLI SQL migrations in `supabase/migrations/`, local CLI development, generated database types and protected hosted migration deployment. CI details remain to be implemented.
 34. PWA offline behavior and local data retention?
 35. Backup frequency, retention and recovery objectives for the selected Supabase plan?
@@ -1558,7 +1579,7 @@ The following account lifecycle policies are approved. They are requirements for
 - Farmers may self-register without an invitation.
 - Administrator accounts are invitation-only. A public registration request must never be able to set an administrator role. Trusted server-side invitation and role-granting workflows are required.
 - Email verification is mandatory before private farm functionality. Unverified users may access public information but cannot create farms or access private farm records.
-- Verification links expire after 24 hours. The configured Supabase Auth expiry and callback behavior must be verified.
+- The adopted verification-link target is 24 hours. The effective local and hosted Supabase expiry remains unknown until inspected and tested; do not claim provider enforcement until confirmation, recovery, email-change, and invitation behavior is verified.
 - Successful verification automatically establishes the persistent server-managed Fastify BFF session.
 - Password recovery uses email only; SMS is excluded. A successful password reset revokes existing sessions.
 - Changing an email address requires verification of the new address.
@@ -1566,3 +1587,120 @@ The following account lifecycle policies are approved. They are requirements for
 
 The unverified-user restriction must be enforced by the backend and appropriate database authorization/RLS boundaries. Do not rely on frontend route visibility or client-supplied verification flags. Detailed request flow and acceptance tests are maintained in [Backend Folder Structure and Authentication-to-Database Request Flow](./BACKEND_STRUCTURE_AND_AUTH_FLOW.md).
 
+
+
+---
+
+## 10. Approved product decision: multiple farms per farmer account
+
+**Decision recorded:** A single farmer account can own and operate multiple farms.
+
+This changes the farm ownership model from an assumed single farm per user to a one-to-many relationship:
+
+```text
+auth.users / application users
+  |
+  | one user owns many farms
+  +---- farms (owner_user_id)
+          |-- houses
+          |-- batches
+          |     |-- farm_records
+          |     |-- flock_ledger_events
+          |     |-- sales
+          |-- expenses
+          |-- marketplace_listings
+```
+
+### Initial access policy
+
+- Each farm has one owning user for the initial release.
+- The owner can access all farm-scoped records belonging to that farm.
+- One owner may access all farms they own, but each workspace request and mutation is scoped to one explicitly selected farm.
+- Shared access by employees, family members, farm managers or other accounts is **not** approved. Do not enable farm membership invitations or collaborator permissions in the first implementation.
+- The logical model may be extended later with a farm-membership relation, but RLS and application authorization must remain owner-only until that later decision is approved.
+
+### Database requirements
+
+1. Farms have a non-null owner reference to the authenticated application user / Supabase Auth user.
+2. Add an index supporting farm lookup by owner.
+3. Every farm-owned table must have a farm scope, either directly or through a parent with composite relationship constraints.
+4. Child records must not be attachable to a house, batch or listing belonging to a different farm.
+5. RLS must allow an authenticated user to access only farms they own and child records whose farm owner is that user.
+6. A farm ID from the client is a selector, not proof of authorization. Verify ownership in both service logic and RLS.
+7. The farmer workspace read model must be built for one selected farm at a time. Account-wide farm listing is a separate query.
+8. Account-level preferences/profile remain user-scoped; farm name, location, houses and production/financial data remain farm-scoped.
+9. Do not cascade-delete farm financial/production history. Archive/delete lifecycle remains a separate product decision.
+
+### API and frontend consequences
+
+The existing `UserWorkspaceSnapshot` has a singular `farm` property and current mutations omit farm IDs. Before live provider integration:
+
+- Add a farm list operation.
+- Add a farm creation operation for onboarding and subsequent farm creation.
+- Add explicit selected-farm context and farm switching.
+- Load the workspace snapshot for the selected farm.
+- Include farm scope in all farm-scoped mutation commands or provide an explicit typed context that the live adapter passes to the API.
+- Keep the server as the authority for owner checks; never trust a selected ID without authorization.
+- Test that selecting Farm A never displays or mutates Farm B's data, and that a user cannot access a farm owned by another account.
+
+Suggested API routes for design purposes (not implemented):
+- `GET /api/v1/farms` — list farms owned by the authenticated user.
+- `POST /api/v1/farms` — create a farm owned by the authenticated user.
+- `GET /api/v1/farms/:farmId/houses` and `POST /api/v1/farms/:farmId/houses` — list/create houses under an authorized farm.
+- `GET /api/v1/farmer/workspace?farmId=...` — load one selected farm's workspace after ownership validation.
+
+### Settled farm and house setup requirements
+
+See [Farm and House Setup Specification](./FARM_SETUP_SPECIFICATION.md).
+
+- Farm name is required (2–80 characters); duplicate names are allowed for the same owner because the farm ID is authoritative.
+- District/city is required and selected from the maintained UBOS administrative-unit dataset. Sub-county/division/town council, parish/ward and village/cell are optional cascading references. Region/sub-region are derived.
+- Farm description is optional (maximum 500 characters). Account phone is not duplicated as a farm contact field.
+- Farm creation and house creation are separate transactions. A farm may start with zero houses.
+- House name is required (1–40 characters), unique within a farm after trim/case normalization. Planned bird capacity is optional and, when supplied, must be a positive integer.
+- Planned capacity is informational in the first release; do not enforce an unvalidated stocking-density rule.
+- Farm and house create operations need safe retry/idempotency behavior and owner-scoped RLS.
+
+### Settled farm, house and batch lifecycle requirements
+
+See [Farm and House Setup Specification](./FARM_SETUP_SPECIFICATION.md).
+
+- Farms are archived/restored, not hard-deleted. Archive is blocked while any active batch exists; active listings are paused. Operational history is retained.
+- Ownership transfer and shared farm membership are not supported in the first release.
+- Active farm selection is device/browser-local convenience state. Server authorization validates ownership and active status on every request; a new device with multiple farms shows a picker.
+- Houses support owner-authorized rename and planned-capacity updates. Houses are archived rather than deleted/merged; archive is blocked while an active batch exists.
+- One active batch per house is a confirmed domain rule. Enforce with a PostgreSQL partial unique index or equivalent concurrency-safe constraint, not service validation alone.
+- A new batch requires a non-archived house with no active batch. Batch completion is explicit; passing the target-sale date does not automatically complete it.
+- Completed batch history is retained; reopening is not a normal farmer action.
+- First-batch setup remains optional after farm creation and is offered from the checklist/dashboard when a house exists.
+
+### Decisions still separate
+
+- Whether an account-wide multi-farm dashboard is needed.
+- Permanent deletion and legally required data-retention/erasure workflows.
+- Future shared memberships, ownership transfer or house merging.
+- Any hard stocking-density/capacity rules, pending qualified poultry-domain validation.
+
+
+---
+
+## 13. Migration tooling and operational workflow
+
+The executable migration workflow is specified in [Phase 3 — Supabase CLI and Migration Workflow](./PHASE_3_SUPABASE_CLI_AND_MIGRATIONS.md). The following rules govern all future schema work:
+
+- Supabase CLI is pinned at the repository root; use the documented npm scripts rather than an unpinned global CLI.
+- The shared configuration is supabase/config.jsonc. It identifies the local project only and must not contain a hosted project reference, database password, access token, service-role key or other secret.
+- All application schema changes are committed as ordered SQL files in supabase/migrations/.
+- A migration is immutable after it has been applied to a shared environment. Correct mistakes with a new forward migration; do not rewrite shared history.
+- Before a migration is accepted, apply the full migration history to a clean local database and run database lint/tests.
+- The CLI migration history table is system-managed. Do not edit it manually; use migration repair only for a reviewed, documented recovery case.
+- Local reset is destructive to local data. Remote reset is not part of the normal workflow and must never be used against production.
+- Remote migration deployment requires an explicitly identified environment, a reviewed dry run, an approved backup/recovery plan, and a deliberate operator action.
+- Development/staging and production use separate Supabase projects and credentials. Do not store local link state or credentials in Git.
+- Do not create application tables, seed data, RLS policies or SQL tests until the corresponding domain and authorization design has been reviewed.
+
+At the current Phase 3 setup point, the repository has no application migration and no seed data. This is intentional; schema implementation begins in the later identity and farm-ownership phases.
+
+### Current local verification — 2026-12-08
+
+The local Supabase project is `broileros-local`, with its database on port 55322 and API on 55321. Configuration validation passes; an explicitly approved local reset completed, and `db:lint` connected to `127.0.0.1:55322` with no schema errors. No application migration, seed file or application relation was added. Vector's Docker log source repeatedly failed to reach the Docker API over IPv6 port 2375 (`Network unreachable`); centralized local container-log ingestion is unavailable, but this does not block PostgreSQL or migration work. `db:stop` returned success but removed BroilerOS containers and its network; the three volumes remained. The stack was recreated with authorization using those volumes; subsequent startup, status and lint checks passed. Future local resets remain destructive and require explicit user approval.
