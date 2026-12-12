@@ -423,6 +423,34 @@ No application code, route, database schema or SQL migration was changed. Archiv
 
 Updated the farm/house specification, onboarding tour specification, database workflow, API contract and implementation map to record these decisions. No source code, routes, database schema or migrations were changed.
 
+
+## Milestone 9 — Farm and house schema foundation (6b1)
+
+**Status:** Local schema and tests implemented and verified on a clean reset.
+
+### Delivered
+
+- Versioned administrative-unit dataset metadata and a constrained
+  district/city, subcounty/division, parish/ward and village/cell hierarchy.
+- Owner-scoped farm and house tables with validated fields, timestamps,
+  archive/restore state, foreign keys, indexes, explicit grants and RLS.
+- House names are normalized by a generated lowercase column and unique within
+  a farm; planned capacity is optional but must be positive when supplied.
+- Synthetic pgTAP cases cover owner isolation, ownership derivation, grants,
+  hierarchy, case-insensitive uniqueness, capacity, archive behavior and
+  cross-account house writes.
+- `npm run db:test` runs the database tests. No production UBOS data, routes,
+  batch tables or hosted migration deployment are included.
+
+### Verification
+
+- `npm run db:reset` applied the full local migration history after explicit
+  approval; `npm run db:test` passed all 33 pgTAP assertions and `npm run
+  db:lint` reported no schema errors.
+- Backend tests (48), backend typecheck/build, frontend typecheck/build, and
+  `git diff --check` passed. Independent review remains required before
+  `/complete`.
+
 Remaining separate decisions: account-wide multi-farm dashboard; legal permanent-erasure process; future shared memberships/ownership transfer/house merging; and any stocking-density hard limits pending qualified poultry-domain validation.
 
 

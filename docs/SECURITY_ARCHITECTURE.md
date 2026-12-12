@@ -6,7 +6,7 @@
 **Related documents:** [Backend Roadmap](./BACKEND_ROADMAP.md) · [Database Workflow](./DATABASE_WORKFLOW.md)  
 **Scope:** Supabase PostgreSQL, RLS, authentication integration, authorization, admin operations, PWA data handling and production operations.
 
-> This document defines the security properties the backend must satisfy. It does not claim that BroilerOS currently has a production backend, database, authentication system or security controls. The current repository is a frontend preview using demo data providers. Supabase has been selected as the managed PostgreSQL service, but no production Supabase schema, RLS policies or authentication flow are asserted to be implemented. No SQL injection vulnerability is asserted in the current application because no application database/query layer has been implemented yet.
+> This document defines the security properties the backend must satisfy. The repository has local backend foundations and local migrations, but no production Supabase schema, RLS policies or authentication flow is asserted to be deployed. The frontend remains a preview using demo data providers. No SQL injection vulnerability is asserted in the current application because no application database/query layer has been implemented yet.
 
 ---
 
@@ -177,6 +177,13 @@ Required rules:
 **ORM warning:** using an ORM does not automatically guarantee safety. Unsafe raw-query methods, string-built filters and untrusted dynamic identifiers can still create injection vulnerabilities. Review the actual query construction.
 
 ### 4.2 Tenant and farm data isolation
+
+The local 6b1 migrations implement owner-only RLS for farms and houses.
+`owner_user_id` defaults to `auth.uid()` and is neither insertable nor
+updatable through authenticated table grants. House policies resolve ownership
+through the parent farm. These migrations do not add HTTP routes or replace
+backend authorization checks; batch and other farm-owned policies remain future
+work.
 
 Every farm-owned record must be scoped to an authorized farm on the server. This includes:
 

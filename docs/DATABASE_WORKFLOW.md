@@ -1,6 +1,6 @@
 # BroilerOS Database Workflow and Data Requirements
 
-**Status:** Database design and workflow specification — not an implemented schema  
+**Status:** Database design plus local implementation foundations; hosted schema is not deployed
 **Repository:** `trustjonathan/BroilerOS`  
 **Last reviewed:** 2026-12-08  
 **Related documents:** [Backend Roadmap](./BACKEND_ROADMAP.md) · [Security Architecture](./SECURITY_ARCHITECTURE.md) · [Architecture](./ARCHITECTURE.md) · [Backend Structure and Authentication Flow](./BACKEND_STRUCTURE_AND_AUTH_FLOW.md) · [Phase 3 CLI and Migration Workflow](./PHASE_3_SUPABASE_CLI_AND_MIGRATIONS.md)
@@ -52,8 +52,35 @@ The database design must support the screens already implemented:
 - `npm run db:verify:access` is a read-only local harness for the private
   session table. It confirms RLS, zero `anon`/`authenticated` table
   privileges, and the reviewed indexes.
-- Farm, house, batch, record, finance, marketplace, and domain RLS policies are
-  not implemented in 6a. They belong to later domain work.
+- Feature 6b1 adds local migrations for administrative-unit references,
+  owner-only farms and houses, and pgTAP isolation/constraint tests. It does not
+  add farm/house routes or deploy a hosted schema.
+- Batch, record, finance and marketplace RLS policies remain future work.
+
+### Implemented local farm and house schema foundation (6b1)
+
+- `administrative_unit_datasets` records a source, version, optional source
+  date, import timestamp and active/retired status. `administrative_units`
+  stores stable codes and the district/city → subcounty/division →
+  parish/ward → village/cell hierarchy.
+- No production UBOS values are included. Farm writes require an active,
+  versioned dataset and active, correctly nested unit codes; synthetic units
+  exist only in the pgTAP test transaction.
+- Farms derive `owner_user_id` from `auth.uid()`. Browser roles cannot set or
+  change ownership, server timestamps, or farm IDs. Owners can read, create,
+  update and archive/restore their farms; hard deletion is not granted.
+- Houses reference one farm, use a generated lowercase name for per-farm
+  case-insensitive uniqueness, and accept a null or positive planned capacity.
+  House reads and writes are scoped through the parent farm owner; hard
+  deletion and changing a house's farm are not granted.
+- RLS and explicit grants protect both tables. Administrative reference tables
+  are readable only by `authenticated`; no browser role can write reference
+  data.
+- Run `npm run db:test` for the pgTAP ownership, grants, archive, hierarchy,
+  uniqueness and capacity checks. A clean migration test run requires the
+  separately approved destructive `npm run db:reset`.
+- Routes, provider/API mapping, batch occupancy/lifecycle, and production
+  UBOS import/refresh remain out of scope.
 
 ---
 
@@ -1260,6 +1287,7 @@ Use the **Supabase CLI** as the only initial database migration tool.
 - Keep project configuration in `supabase/config.toml`.
 - Keep ordered, timestamped SQL migrations in `supabase/migrations/`.
 - Use the Supabase CLI local development stack for schema development and automated database tests.
+- Run `npm run db:test` to execute local pgTAP database contract tests.
 - Use `supabase/seed.sql` only for deterministic local/test fixtures. Never put production farmer data, production admin identities, passwords or secrets in seed files.
 - Create a migration for each coherent change. Include grants, RLS policies, indexes, constraints, functions and triggers in reviewed migrations, not manual production dashboard edits.
 - Before merge, reset a clean local database, apply the full migration history, test an upgrade from the prior migration state, run database linting and execute RLS/authorization tests (pgTAP or equivalent).

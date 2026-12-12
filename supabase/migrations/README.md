@@ -25,6 +25,12 @@ The Supabase CLI generates the timestamped SQL filename. Keep names short, speci
 
 ## Current state
 
-There are intentionally no application SQL migrations yet. Identity, farm, house, batch, RLS and other application schema changes belong to later implementation phases after their domain and authorization specifications are reviewed.
+The repository currently contains these application migrations:
+
+- `20261211180923_private_auth_sessions.sql` — private session registry foundations.
+- `20261212120000_farm_and_location_schema.sql` — versioned administrative units and owner-scoped farms (6b1).
+- `20261212120100_house_schema.sql` — owner-scoped houses and per-farm name uniqueness (6b1).
+
+Feature 6b1 is verified in the current feature spec; its build-plan item remains unchecked until the feature is completed. These migrations are local repository schema only: no hosted migration deployment or production UBOS data is included. Batch schema and active-house isolation remain planned for 6b2; farm and house API workflows remain planned for Feature 7.
 
 No seed file is configured. Add only deterministic synthetic fixtures when a specific test or development need has been approved. Never seed production with sample farmer records.

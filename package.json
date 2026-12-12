@@ -15,6 +15,7 @@
     "db:status": "npx --yes supabase@3.5.0 status",
     "db:reset": "npx --yes supabase@3.5.0 db reset",
     "db:lint": "npx --yes supabase@3.5.0 db lint",
+    "db:test": "npx --yes supabase@3.5.0 test db",
     "db:verify:access": "npx --yes supabase@3.5.0 db query --local \"select c.relname, c.relrowsecurity as rls_enabled, coalesce((select count(*)::int from information_schema.role_table_grants g where g.table_schema='public' and g.table_name=c.relname and g.grantee in ('anon','authenticated')),0) as browser_table_privileges, coalesce((select json_agg(indexname order by indexname) from pg_indexes i where i.schemaname='public' and i.tablename=c.relname), '[]'::json) as indexes from pg_class c where c.oid='public.broileros_auth_sessions'::regclass;\"",
     "db:migration:new": "npx --yes supabase@3.5.0 migration new"
   },

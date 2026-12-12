@@ -13,7 +13,8 @@ Shipped means present in the repository. Preview-only screens are not live backe
   - [ ] 5d. **Security enforcement and frontend integration** - CSRF and Origin enforcement, auth-specific rate limits, protected request context, frontend API adapter/session startup, and direct provider/UI states.
 - [ ] 6. **Database access and isolation** - Domain schema, grants, constraints, request-scoped repositories, RLS, and cross-account/farm authorization tests.
   - [x] 6a. **Database access foundation** - Request-scoped Supabase access, repository boundary, role/grant design, RLS test harness, and synthetic authorization fixtures.
-  - [ ] 6b. **Domain schema and isolation** - Farm/house/batch domain schema, constraints, grants, RLS policies, and cross-account/cross-farm authorization tests.
+  - [x] 6b1. **Farm and house domain schema** - Farm and house tables, administrative location references, lifecycle constraints, grants, RLS policies, and cross-account/cross-farm authorization tests.
+  - [ ] 6b2. **Batch schema and active-house isolation** - Batch table, active-house concurrency constraint, completion lifecycle, grants, RLS policies, and cross-farm authorization tests.
 - [ ] 7. **Farm and house workflows** - Multi-farm owner onboarding, selection, and approved farm/house lifecycle connected through the existing provider boundary.
 - [ ] 8. **Batch and daily-record vertical slice** - Batch lifecycle, flock ledger, atomic/idempotent records, and live dashboard/farm/records adapter.
 - [ ] 9. **Financial records and summaries** - Expenses, sales, corrections, and authoritative calculations after product rules are approved.

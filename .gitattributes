@@ -1,0 +1,3 @@
+# Completion archives retain exact source bytes for hash verification.
+/blueprint/history/features/*.md -text whitespace=cr-at-eol
+/blueprint/history/fixes/*.md -text whitespace=cr-at-eol
