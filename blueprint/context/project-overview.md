@@ -1,6 +1,6 @@
 # BroilerOS - Project Overview
 
-<!-- blueprint:source-hash 7baab3b11f4ecfcb1b67bdf5e12daec891367861b19e381f4626a6a06c7951af -->
+<!-- blueprint:source-hash 044afa063a709880997fb69c1541d957480c51d74169068cf8ef9a151aeb6542 -->
 
 Mobile-first farm workspace for broiler farmers in Uganda, with a staged plan to replace UI previews with secure, persistent backend workflows.
 

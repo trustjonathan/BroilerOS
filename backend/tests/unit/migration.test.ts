@@ -19,4 +19,10 @@ test("private session migration uses hashed opaque identifiers and deny-all RLS"
   assert.match(migration, /encrypted_access_token bytea/);
   assert.match(migration, /rolling_expires_at timestamptz/);
   assert.match(migration, /absolute_expires_at timestamptz/);
+  assert.match(
+    migration,
+    /broileros_auth_sessions_auth_user_status_idx/,
+  );
+  assert.match(migration, /broileros_auth_sessions_expiry_idx/);
+  assert.doesNotMatch(migration, /create policy/i);
 });

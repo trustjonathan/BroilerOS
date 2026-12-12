@@ -11,7 +11,7 @@
     "build": "tsc -p tsconfig.json",
     "start": "node --env-file-if-exists=.env dist/src/server.js",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "tsx --test tests/unit/env.test.ts tests/unit/provider.test.ts tests/unit/migration.test.ts tests/unit/session.test.ts tests/unit/credential.test.ts tests/integration/health.test.ts tests/integration/security.test.ts"
+    "test": "tsx --test tests/unit/env.test.ts tests/unit/provider.test.ts tests/unit/repository.test.ts tests/unit/migration.test.ts tests/unit/session.test.ts tests/unit/credential.test.ts tests/integration/health.test.ts tests/integration/security.test.ts"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.5",

@@ -41,6 +41,20 @@ The database design must support the screens already implemented:
 13. Keep the existing UI and typed data-source boundaries. Backend work fills these contracts rather than redesigning screens.
 14. Database migrations must be version-controlled, reviewable, repeatable and tested against a clean database.
 
+### Implemented 6a access boundary
+
+- `backend/src/auth/provider.ts` creates ordinary Supabase database clients only
+  from a verified, JWT-shaped provider access token.
+- `backend/src/data-access/repositories.ts` provides the normal repository
+  boundary. It does not accept a privileged client or browser identity fields.
+- Privileged Supabase access remains limited to server-only
+  session/provider operations.
+- `npm run db:verify:access` is a read-only local harness for the private
+  session table. It confirms RLS, zero `anon`/`authenticated` table
+  privileges, and the reviewed indexes.
+- Farm, house, batch, record, finance, marketplace, and domain RLS policies are
+  not implemented in 6a. They belong to later domain work.
+
 ---
 
 ## 2. Verified frontend data requirements

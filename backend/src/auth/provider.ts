@@ -18,6 +18,46 @@ export function createServerSupabaseClient(
   });
 }
 
+export interface RequestScopedSupabaseConfig {
+  url: string;
+  publishableKey: string;
+}
+
+export function createRequestScopedSupabaseClient(
+  config: RequestScopedSupabaseConfig,
+  accessToken: string | null | undefined,
+): SupabaseClient | null {
+  const token = accessToken?.trim();
+  if (!token) {
+    return null;
+  }
+
+  const segments = token.split(".");
+  if (
+    segments.length !== 3 ||
+    segments.some(
+      (segment) =>
+        segment.length === 0 ||
+        !/^[A-Za-z0-9_-]+$/.test(segment),
+    )
+  ) {
+    return null;
+  }
+
+  return createClient(config.url, config.publishableKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+    },
+    global: {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    },
+  });
+}
+
 export interface PrivilegedServerSupabaseConfig {
   url: string;
   secretKey: string;

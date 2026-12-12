@@ -11,7 +11,9 @@ Shipped means present in the repository. Preview-only screens are not live backe
   - [ ] 5b. **Account lifecycle** - Registration, email verification, sign-in, sign-out, and verified-email access gates.
   - [ ] 5c. **Recovery and email changes** - Email-only password recovery and authenticated email address changes with safe callback handling.
   - [ ] 5d. **Security enforcement and frontend integration** - CSRF and Origin enforcement, auth-specific rate limits, protected request context, frontend API adapter/session startup, and direct provider/UI states.
-- [ ] 6. **Database access and isolation** - Session registry, domain schema, grants, constraints, request-scoped repositories, RLS, and cross-account/farm authorization tests.
+- [ ] 6. **Database access and isolation** - Domain schema, grants, constraints, request-scoped repositories, RLS, and cross-account/farm authorization tests.
+  - [x] 6a. **Database access foundation** - Request-scoped Supabase access, repository boundary, role/grant design, RLS test harness, and synthetic authorization fixtures.
+  - [ ] 6b. **Domain schema and isolation** - Farm/house/batch domain schema, constraints, grants, RLS policies, and cross-account/cross-farm authorization tests.
 - [ ] 7. **Farm and house workflows** - Multi-farm owner onboarding, selection, and approved farm/house lifecycle connected through the existing provider boundary.
 - [ ] 8. **Batch and daily-record vertical slice** - Batch lifecycle, flock ledger, atomic/idempotent records, and live dashboard/farm/records adapter.
 - [ ] 9. **Financial records and summaries** - Expenses, sales, corrections, and authoritative calculations after product rules are approved.

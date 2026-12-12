@@ -617,7 +617,7 @@ Use Node `22.23.5`, then run backend typecheck, tests and build again. Re-run th
 
 ## Milestone 11 — Auth session foundations (Feature 5a)
 
-**Status:** In progress on `feature/auth-session-foundations`. Source changes and synthetic tests are implemented; live Supabase migration/provider validation remains unavailable until the local database is healthy.
+**Status:** Feature 6a implementation is in progress. Request-scoped database client and repository boundaries are implemented; final verification is pending.
 
 ### Delivered
 
@@ -632,3 +632,14 @@ Use Node `22.23.5`, then run backend typecheck, tests and build again. Re-run th
 - `npm --prefix backend run typecheck` — passed.
 - `npm run db:lint` — not passed: the local Postgres service reported `StatusDbNotReadyError` and an unhealthy database container.
 - Live migration execution, hosted provider validation, real credential encryption, and database-backed session integration remain unverified and require an operational local/hosted Supabase environment.
+
+### Feature 6a database access foundation
+
+- Added a request-scoped Supabase client factory that rejects missing or malformed
+  provider access tokens and attaches the verified token as the bearer
+  authorization context.
+- Added a normal repository factory that cannot receive a privileged client or
+  browser-chosen account/owner/role fields.
+- Added `npm run db:verify:access` as a read-only local Supabase SQL harness.
+  The harness found RLS enabled, zero `anon`/`authenticated` table privileges,
+  and the reviewed private-session indexes.

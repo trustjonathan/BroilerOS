@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { SupabaseProviderIdentityVerifier } from "../../src/auth/provider.js";
+import {
+  createRequestScopedSupabaseClient,
+  SupabaseProviderIdentityVerifier,
+} from "../../src/auth/provider.js";
 import { SupabaseRefreshCoordinator } from "../../src/auth/provider.js";
 import { encryptCredential } from "../../src/auth/credential-encryption.js";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -119,6 +122,42 @@ test("provider claim verifier rejects wrong or missing audience", async () => {
       null,
     );
   }
+});
+
+test("request-scoped Supabase client rejects missing or malformed identity", () => {
+  const config = {
+    url: "http://127.0.0.1:55321",
+    publishableKey: "synthetic-publishable-key",
+  };
+
+  assert.equal(
+    createRequestScopedSupabaseClient(config, undefined),
+    null,
+  );
+  assert.equal(
+    createRequestScopedSupabaseClient(config, ""),
+    null,
+  );
+  assert.equal(
+    createRequestScopedSupabaseClient(config, "not-a-jwt"),
+    null,
+  );
+  assert.equal(
+    createRequestScopedSupabaseClient(config, "one.two"),
+    null,
+  );
+});
+
+test("request-scoped Supabase client accepts a verified JWT-shaped token", () => {
+  const client = createRequestScopedSupabaseClient(
+    {
+      url: "http://127.0.0.1:55321",
+      publishableKey: "synthetic-publishable-key",
+    },
+    "header.payload.signature",
+  );
+
+  assert.ok(client);
 });
 
 test("refresh coordinator decrypts and refreshes a provider session", async () => {

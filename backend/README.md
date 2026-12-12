@@ -58,6 +58,21 @@ npm start
   Unexpected 5xx logs retain the safe error type and request ID, not arbitrary
   exception messages or stacks.
 
+## Database access boundary
+
+- Ordinary repository operations use a request-scoped Supabase client authorized
+  by the server-verified provider access token. Missing or malformed tokens
+  fail closed and do not construct a repository client.
+- `createRequestScopedRepositoryFactory()` is the only normal repository-client
+  factory. Repositories receive a typed Supabase client; routes and frontend
+  components do not create database clients directly.
+- Privileged Supabase clients remain server-only for approved session/provider
+  operations. They are not accepted by the normal repository factory.
+- Repository inputs must not contain browser-chosen account, owner, role,
+  privilege, audit actor, or calculated server fields.
+- Domain schema and RLS policies for farms, houses, batches, records, finance,
+  and marketplace remain unimplemented and belong to later 6b/domain work.
+
 ## Current limitations
 
 Feature 5a adds server-only Supabase configuration, a private session-registry
