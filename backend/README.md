@@ -60,10 +60,16 @@ npm start
 
 ## Current limitations
 
-This is still only the HTTP foundation. It does not include authentication,
-cookies/sessions, Supabase clients, database migrations, business routes,
-authorization, CSRF, auth-specific rate limiting or production readiness
-checks. Production origins must be supplied by deployment configuration; no
-production domain is selected in the repository. CSRF enforcement and
-auth-specific abuse limits belong to Feature 5, after the session contract is
-implemented and approved.
+Feature 5a adds server-only Supabase configuration, a private session-registry
+migration, opaque-session identifier and expiry utilities, cookie issuance and
+clearing helpers, and protected-request resolution interfaces. Registration,
+email verification, password recovery, email changes, sign-in/out routes,
+cookie CSRF enforcement, auth-specific rate limiting, frontend session startup,
+and live provider or database validation remain unimplemented.
+
+Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in development/test when
+Supabase-backed behavior is exercised. `SUPABASE_SECRET_KEY` is required for
+production only. Production also requires `SESSION_CREDENTIAL_ENCRYPTION_KEY`,
+a 32-byte hex key used to encrypt provider credentials before PostgreSQL storage.
+Rotate it only with a reviewed credential-recovery process. These values must remain server-only; no provider tokens or
+session identifiers are logged or returned to browser code.

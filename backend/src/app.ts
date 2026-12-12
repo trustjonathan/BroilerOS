@@ -3,6 +3,7 @@ import Fastify, {
 } from "fastify";
 import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
+import cookie from "@fastify/cookie";
 import { registerErrorHandlers } from "./plugins/error-handler.js";
 import { healthRoutes } from "./routes/health.js";
 
@@ -80,6 +81,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     hsts: false,
     frameguard: { action: "deny" },
   });
+  app.register(cookie);
   app.register(cors, {
     origin: options.corsAllowedOrigins ?? [],
     methods: ["GET"],

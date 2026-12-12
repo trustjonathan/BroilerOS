@@ -7,6 +7,10 @@ Shipped means present in the repository. Preview-only screens are not live backe
 - [x] 3. **Supabase CLI workflow** - Pinned local CLI/config validation, migration workflow, and configuration-validation GitHub Action; no application schema migrations exist yet.
 - [x] 4. **Secure API foundation** - Complete request validation, safe errors/logging, security headers, bounded request sizes, and exact-origin CORS configuration. Defer cookie CSRF enforcement and auth-specific rate limits to Feature 5.
 - [ ] 5. **Supabase Auth BFF lifecycle** - Registration, email verification, sign-in/out, recovery, email changes, opaque persistent sessions, renewal, revocation, cookie CSRF enforcement, and auth-specific rate limits under the adopted policy and approved origin/session decisions.
+  - [x] 5a. **Auth session foundations** - Supabase Auth server setup, opaque HttpOnly session cookies, private session registry and renewal/verification foundations.
+  - [ ] 5b. **Account lifecycle** - Registration, email verification, sign-in, sign-out, and verified-email access gates.
+  - [ ] 5c. **Recovery and email changes** - Email-only password recovery and authenticated email address changes with safe callback handling.
+  - [ ] 5d. **Security enforcement and frontend integration** - CSRF and Origin enforcement, auth-specific rate limits, protected request context, frontend API adapter/session startup, and direct provider/UI states.
 - [ ] 6. **Database access and isolation** - Session registry, domain schema, grants, constraints, request-scoped repositories, RLS, and cross-account/farm authorization tests.
 - [ ] 7. **Farm and house workflows** - Multi-farm owner onboarding, selection, and approved farm/house lifecycle connected through the existing provider boundary.
 - [ ] 8. **Batch and daily-record vertical slice** - Batch lifecycle, flock ledger, atomic/idempotent records, and live dashboard/farm/records adapter.

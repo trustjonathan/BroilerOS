@@ -34,6 +34,79 @@ test("parses a valid explicit environment", () => {
   );
 });
 
+test("parses server-only Supabase configuration", () => {
+  assert.deepEqual(
+    parseEnvironment({
+      NODE_ENV: "test",
+      SUPABASE_URL: "http://127.0.0.1:54321",
+      SUPABASE_PUBLISHABLE_KEY: "synthetic-publishable-key-value",
+    }),
+    {
+      NODE_ENV: "test",
+      HOST: "0.0.0.0",
+      PORT: 3001,
+      LOG_LEVEL: "info",
+      CORS_ALLOWED_ORIGINS: [],
+      SUPABASE_URL: "http://127.0.0.1:54321",
+      SUPABASE_PUBLISHABLE_KEY: "synthetic-publishable-key-value",
+    },
+  );
+});
+
+test("requires Supabase configuration in production", () => {
+  assert.throws(
+    () =>
+      parseEnvironment({
+        NODE_ENV: "production",
+        CORS_ALLOWED_ORIGINS: "https://app.example",
+      }),
+    /SUPABASE_URL is required/,
+  );
+  assert.throws(
+    () =>
+      parseEnvironment({
+        NODE_ENV: "production",
+        CORS_ALLOWED_ORIGINS: "https://app.example",
+        SUPABASE_URL: "https://project.supabase.co",
+      }),
+    /SUPABASE_PUBLISHABLE_KEY is required/,
+  );
+  assert.throws(
+    () =>
+      parseEnvironment({
+        NODE_ENV: "production",
+        CORS_ALLOWED_ORIGINS: "https://app.example",
+        SUPABASE_URL: "https://project.supabase.co",
+        SUPABASE_PUBLISHABLE_KEY: "synthetic-publishable-key-value",
+      }),
+    /SUPABASE_SECRET_KEY is required/,
+  );
+});
+
+test("rejects malformed Supabase configuration", () => {
+  assert.throws(
+    () =>
+      parseEnvironment({
+        SUPABASE_URL: "https://project.supabase.co/path",
+      }),
+    /SUPABASE_URL/,
+  );
+  assert.throws(
+    () =>
+      parseEnvironment({
+        SUPABASE_PUBLISHABLE_KEY: "short",
+      }),
+    /SUPABASE_PUBLISHABLE_KEY/,
+  );
+  assert.throws(
+    () =>
+      parseEnvironment({
+        SESSION_CREDENTIAL_ENCRYPTION_KEY: "short",
+      }),
+    /SESSION_CREDENTIAL_ENCRYPTION_KEY/,
+  );
+});
+
 test("rejects malformed or non-canonical allowed origins", () => {
   for (const origin of [
     "*",

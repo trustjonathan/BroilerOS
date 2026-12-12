@@ -1,6 +1,6 @@
 # BroilerOS - Project Overview
 
-<!-- blueprint:source-hash fce91d066b208ff17628dd6b601d969ce0441f6d37a59687934b210fda5f8909 -->
+<!-- blueprint:source-hash 7baab3b11f4ecfcb1b67bdf5e12daec891367861b19e381f4626a6a06c7951af -->
 
 Mobile-first farm workspace for broiler farmers in Uganda, with a staged plan to replace UI previews with secure, persistent backend workflows.
 
@@ -28,7 +28,7 @@ BroilerOS brings broiler farm operations and related records into one workspace.
 
 1. **Farmer and admin UI previews** - Existing responsive English/Luganda screens and typed data-source boundaries; not live persistence.
 2. **Initial Fastify API foundation** - TypeScript service, validated basic environment, health route, safe errors, request IDs, and tests.
-3. **Supabase CLI workflow** - Pinned local tooling, config validation, migration workflow, and configuration-validation GitHub Action; no application schema migrations exist.
+3. **Supabase CLI workflow** - Pinned local tooling, config validation, migration workflow, and configuration-validation GitHub Action; application schema migrations are added only as reviewed domain work begins.
 4. **Secure API foundation** - Complete request validation, safe errors/logging, security headers, bounded request sizes, and exact-origin CORS configuration. CSRF enforcement and auth-specific rate limits are deferred to Feature 5.
 5. **Supabase Auth BFF lifecycle** - Email account lifecycle and server-managed opaque sessions, with CSRF enforcement and auth-specific rate limits once origin/session decisions are approved.
 6. **Database access and isolation** - Session registry, domain schema, grants, constraints, request-scoped repositories, RLS, and authorization tests.
@@ -49,7 +49,8 @@ The following are planned domains, not current application tables. Field-level s
 
 - Account identity and verified-email state are required; Supabase Auth owns email/password credentials.
 - Browser sessions use an opaque cookie; provider tokens remain server-side.
-- Exact session-registry fields, storage/retention, and provider-expiry details are TODO.
+- Feature 5a defines a private `broileros_auth_sessions` migration with opaque cookie-hash lookup, active/revoked state, issuance/last-active timestamps, rolling and absolute expiry timestamps, and encrypted provider credential/key fields.
+- Exact hosted key custody, restore recovery, and provider-expiry details remain TODO.
 
 ### Farm, house, batch, and daily record
 

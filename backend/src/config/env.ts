@@ -14,6 +14,10 @@ export interface AppEnvironment {
   PORT: number;
   LOG_LEVEL: LogLevel;
   CORS_ALLOWED_ORIGINS: string[];
+  SUPABASE_URL?: string;
+  SUPABASE_PUBLISHABLE_KEY?: string;
+  SUPABASE_SECRET_KEY?: string;
+  SESSION_CREDENTIAL_ENCRYPTION_KEY?: string;
 }
 
 const NODE_ENVIRONMENTS: readonly NodeEnvironment[] = [
@@ -74,6 +78,77 @@ function parseAllowedOrigins(
   return [...new Set(origins)];
 }
 
+function parseSupabaseConfig(
+  source: NodeJS.ProcessEnv,
+  nodeEnv: NodeEnvironment,
+): Pick<
+  AppEnvironment,
+  "SUPABASE_URL" | "SUPABASE_PUBLISHABLE_KEY" | "SUPABASE_SECRET_KEY"
+> {
+  const supabaseUrl = source.SUPABASE_URL?.trim();
+  const publishableKey = source.SUPABASE_PUBLISHABLE_KEY?.trim();
+  const secretKey = source.SUPABASE_SECRET_KEY?.trim();
+  const credentialKey = source.SESSION_CREDENTIAL_ENCRYPTION_KEY?.trim();
+
+  if (nodeEnv === "production") {
+    if (!supabaseUrl) {
+      throw new Error("SUPABASE_URL is required in production.");
+    }
+    if (!publishableKey) {
+      throw new Error("SUPABASE_PUBLISHABLE_KEY is required in production.");
+    }
+    if (!secretKey) {
+      throw new Error("SUPABASE_SECRET_KEY is required in production.");
+    }
+    if (!credentialKey) {
+      throw new Error(
+        "SESSION_CREDENTIAL_ENCRYPTION_KEY is required in production.",
+      );
+    }
+  }
+
+  if (supabaseUrl) {
+    let parsedUrl: URL;
+    try {
+      parsedUrl = new URL(supabaseUrl);
+    } catch {
+      throw new Error("SUPABASE_URL must be a valid absolute URL.");
+    }
+    if (
+      parsedUrl.origin !== supabaseUrl ||
+      !["http:", "https:"].includes(parsedUrl.protocol) ||
+      (nodeEnv === "production" && parsedUrl.protocol !== "https:")
+    ) {
+      throw new Error(
+        "SUPABASE_URL must be an exact HTTP(S) origin; production URLs must use HTTPS.",
+      );
+    }
+  }
+
+  if (publishableKey && publishableKey.length < 20) {
+    throw new Error("SUPABASE_PUBLISHABLE_KEY is invalid.");
+  }
+  if (secretKey && secretKey.length < 20) {
+    throw new Error("SUPABASE_SECRET_KEY is invalid.");
+  }
+  if (credentialKey) {
+    if (!/^[0-9a-fA-F]{64}$/.test(credentialKey)) {
+      throw new Error(
+        "SESSION_CREDENTIAL_ENCRYPTION_KEY must be a 32-byte hex key.",
+      );
+    }
+  }
+
+  return {
+    ...(supabaseUrl ? { SUPABASE_URL: supabaseUrl } : {}),
+    ...(publishableKey ? { SUPABASE_PUBLISHABLE_KEY: publishableKey } : {}),
+    ...(secretKey ? { SUPABASE_SECRET_KEY: secretKey } : {}),
+    ...(credentialKey
+      ? { SESSION_CREDENTIAL_ENCRYPTION_KEY: credentialKey }
+      : {}),
+  };
+}
+
 /**
  * Parse only the configuration required by the HTTP process.
  *
@@ -112,6 +187,10 @@ export function parseEnvironment(
     source.CORS_ALLOWED_ORIGINS,
     nodeEnv as NodeEnvironment,
   );
+  const supabaseConfig = parseSupabaseConfig(
+    source,
+    nodeEnv as NodeEnvironment,
+  );
 
   return {
     NODE_ENV: nodeEnv as NodeEnvironment,
@@ -119,5 +198,6 @@ export function parseEnvironment(
     PORT: port,
     LOG_LEVEL: logLevel as LogLevel,
     CORS_ALLOWED_ORIGINS: allowedOrigins,
+    ...supabaseConfig,
   };
 }

@@ -614,3 +614,21 @@ Use Node `22.23.5`, then run backend typecheck, tests and build again. Re-run th
 - `npm run build` — passed; Vite reported the existing 534.39 kB JavaScript chunk-size warning.
 - `git diff --check` — passed.
 - The production origin values remain deployment configuration; no domain was invented or committed.
+
+## Milestone 11 — Auth session foundations (Feature 5a)
+
+**Status:** In progress on `feature/auth-session-foundations`. Source changes and synthetic tests are implemented; live Supabase migration/provider validation remains unavailable until the local database is healthy.
+
+### Delivered
+
+- Added server-only `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and production-required `SUPABASE_SECRET_KEY` environment validation.
+- Added a Supabase server client factory with browser persistence, auto-refresh, and URL session detection disabled.
+- Added a timestamped private session-registry migration with opaque SHA-256 cookie identifier hashes, 90-day rolling expiry, 180-day absolute expiry, provider credential storage fields, indexes, RLS, and browser-role revocation.
+- Added opaque identifier generation, HttpOnly host-scoped session cookies, registry expiry/revocation operations, protected-session resolution, bounded refresh coordination interfaces, and sanitized identity context.
+
+### Verification
+
+- `npm --prefix backend test` — 43 synthetic unit/integration tests passed after the protected-session additions.
+- `npm --prefix backend run typecheck` — passed.
+- `npm run db:lint` — not passed: the local Postgres service reported `StatusDbNotReadyError` and an unhealthy database container.
+- Live migration execution, hosted provider validation, real credential encryption, and database-backed session integration remain unverified and require an operational local/hosted Supabase environment.

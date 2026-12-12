@@ -2,6 +2,11 @@ import assert from "node:assert/strict";
 import { Writable } from "node:stream";
 import test from "node:test";
 import { buildApp } from "../../src/app.js";
+import {
+  clearSessionCookie,
+  SESSION_COOKIE_NAME,
+  setSessionCookie,
+} from "../../src/auth/session.js";
 
 const allowedOrigin = "https://app.example";
 
@@ -48,6 +53,36 @@ test("an empty CORS allowlist denies browser cross-origin access", async (t) => 
   });
 
   assert.equal(response.headers["access-control-allow-origin"], undefined);
+});
+
+test("opaque session cookies are HttpOnly and can be cleared", async (t) => {
+  const app = buildApp({ logger: false });
+  app.get("/test/session-set", async (_request, reply) => {
+    setSessionCookie(reply, "synthetic-opaque-session", "development");
+    return { ok: true };
+  });
+  app.get("/test/session-clear", async (_request, reply) => {
+    clearSessionCookie(reply, "development");
+    return { ok: true };
+  });
+  t.after(async () => app.close());
+
+  const setResponse = await app.inject({
+    method: "GET",
+    url: "/test/session-set",
+  });
+  const clearResponse = await app.inject({
+    method: "GET",
+    url: "/test/session-clear",
+  });
+
+  const setCookie = setResponse.headers["set-cookie"];
+  const clearCookie = clearResponse.headers["set-cookie"];
+  assert.match(String(setCookie), new RegExp(`${SESSION_COOKIE_NAME}=synthetic-opaque-session`));
+  assert.match(String(setCookie), /HttpOnly/);
+  assert.match(String(setCookie), /SameSite=Lax/i);
+  assert.match(String(setCookie), /Path=\//);
+  assert.match(String(clearCookie), new RegExp(`${SESSION_COOKIE_NAME}=;`));
 });
 
 test("CORS preflight permits only the health API method", async (t) => {

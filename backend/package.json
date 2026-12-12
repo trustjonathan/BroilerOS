@@ -11,15 +11,15 @@
     "build": "tsc -p tsconfig.json",
     "start": "node --env-file-if-exists=.env dist/src/server.js",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "tsx --test tests/unit/env.test.ts tests/integration/health.test.ts tests/integration/security.test.ts"
+    "test": "tsx --test tests/unit/env.test.ts tests/unit/provider.test.ts tests/unit/migration.test.ts tests/unit/session.test.ts tests/unit/credential.test.ts tests/integration/health.test.ts tests/integration/security.test.ts"
   },
   "dependencies": {
-    "@fastify/cors": "^11.4.3",
-    "@fastify/helmet": "^13.2.1",
+    "@fastify/cookie": "^11.1.5",
     "@fastify/cors": "^11.4.3",
     "@fastify/helmet": "^13.2.1",
     "@fastify/type-provider-typebox": "^5.0.0",
     "@sinclair/typebox": "^0.34.0",
+    "@supabase/supabase-js": "^2.120.0",
     "fastify": "^5.0.0"
   },
   "devDependencies": {
